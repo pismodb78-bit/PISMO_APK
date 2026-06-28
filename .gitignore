@@ -1,0 +1,16 @@
+# Gradle
+.gradle/
+build/
+app/build/
+captures/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+
+# Logs
+*.log
+
+# OS
+.DS_Store

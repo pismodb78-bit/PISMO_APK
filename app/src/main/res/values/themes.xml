@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.PISMO" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/blurple</item>
+        <item name="colorPrimaryDark">@color/bg_darkest</item>
+        <item name="colorAccent">@color/blurple</item>
+        <item name="android:windowBackground">@color/bg_chat</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/bg_darkest</item>
+        <item name="android:navigationBarColor">@color/bg_darkest</item>
+    </style>
+</resources>
