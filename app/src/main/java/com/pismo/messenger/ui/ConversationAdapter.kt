@@ -8,7 +8,8 @@ import com.pismo.messenger.databinding.ItemConversationBinding
 import com.pismo.messenger.util.Avatars
 
 class ConversationAdapter(
-    private val onClick: (Conversation) -> Unit
+    private val onClick: (Conversation) -> Unit,
+    private val onLongClick: (Conversation) -> Unit = {}
 ) : RecyclerView.Adapter<ConversationAdapter.VH>() {
 
     private val items = ArrayList<Conversation>()
@@ -49,5 +50,6 @@ class ConversationAdapter(
         }
 
         b.root.setOnClickListener { onClick(c) }
+        b.root.setOnLongClickListener { onLongClick(c); true }
     }
 }

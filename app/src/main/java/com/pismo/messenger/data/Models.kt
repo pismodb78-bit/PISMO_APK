@@ -6,7 +6,8 @@ data class User(
     val name: String,
     val surname: String,
     val login: String,
-    val role: String
+    val role: String,
+    val isGroupAdmin: Boolean = false
 ) {
     val displayName: String
         get() = "$name $surname".trim().ifBlank { login }
@@ -22,15 +23,34 @@ data class Conversation(
     val memberCount: Int = 0
 )
 
-/** Сообщение (личное или групповое). */
+/** Тип вложения сообщения. */
+enum class AttachKind { NONE, IMAGE, AUDIO, VIDEO, FILE }
+
+/** Сообщение (личное или групповое). Блобы грузятся по требованию. */
 data class Message(
     val id: Int,
     val senderId: Int,
     val senderName: String,
     val text: String,
     val createdAt: String,
-    val hasImage: Boolean,
-    val imageData: ByteArray? = null
+    val attach: AttachKind = AttachKind.NONE,
+    val fileName: String? = null,
+    val isEdited: Boolean = false,
+    val isDeleted: Boolean = false,
+    val replyToId: Int = -1,
+    val replyPreview: String? = null,
+    val replySender: String? = null
 ) {
     fun isMine(myId: Int) = senderId == myId
 }
+
+/** Активная сессия звонка (таблица call_sessions). */
+data class CallSession(
+    val id: Int,
+    val callerId: Int,
+    val calleeId: Int,
+    val groupId: Int,
+    val status: String,     // ringing | active | rejected | ended
+    val hasVideo: Boolean,
+    val callerName: String = ""
+)

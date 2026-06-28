@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.pismo.messenger.data.Prefs
 import com.pismo.messenger.data.Repository
 import com.pismo.messenger.data.Session
 import com.pismo.messenger.databinding.ActivityLoginBinding
@@ -22,6 +23,13 @@ class LoginActivity : AppCompatActivity() {
         b.btnLogin.setOnClickListener { doLogin() }
         b.tvGoRegister.setOnClickListener {
             startActivity(Intent(this, RegisterActivity::class.java))
+        }
+
+        // Подставляем сохранённые данные входа («запомнить меня»).
+        val (savedLogin, savedPass, _) = Prefs.savedLogin(this)
+        if (savedLogin.isNotBlank()) {
+            b.etLogin.setText(savedLogin)
+            b.etPassword.setText(savedPass)
         }
     }
 
@@ -42,6 +50,7 @@ class LoginActivity : AppCompatActivity() {
                     Session.userId = user.id
                     Session.userName = user.displayName
                     Session.role = user.role
+                    Prefs.saveLogin(this@LoginActivity, login, pass, true)
                     startActivity(Intent(this@LoginActivity, MainActivity::class.java))
                     finish()
                 }

@@ -64,4 +64,7 @@ dependencies {
     // Direct MySQL access (same backend as the Windows/WinForms client).
     // 5.1.x is the last branch that works on Android (no java.sql.* gaps).
     implementation("mysql:mysql-connector-java:5.1.49")
+
+    // WebRTC — аудио/видео звонки (сигнализация SDP/ICE через БД).
+    implementation("org.webrtc:google-webrtc:1.0.32006")
 }

@@ -9,21 +9,36 @@ Android-версия мессенджера **PISMO** на **Kotlin** для And
 
 ---
 
-## Что реализовано
+## Что реализовано (полный паритет с десктопом)
 
-| Функция | Экран |
-|---------|-------|
-| Вход по логину/паролю | `LoginActivity` |
-| Регистрация (роль `teacher`) | `RegisterActivity` |
-| Список диалогов и групп | `MainActivity` |
-| Личная переписка (текст + фото) | `ChatActivity` |
-| Групповые чаты (текст + фото) | `ChatActivity` |
-| Отметка прочтения, бейдж непрочитанных | — |
-| Автообновление сообщений (polling 2 сек) | — |
+| Функция | Где |
+|---------|-----|
+| Вход / регистрация / смена пароля | `LoginActivity`, `RegisterActivity`, `ChangePasswordActivity` |
+| Сохранение логина («запомнить меня») | `Prefs` |
+| Список диалогов и групп, бейдж непрочитанных | `MainActivity` |
+| Личная и групповая переписка | `ChatActivity` |
+| Вложения: фото, аудио, видео, файлы | `ChatActivity` |
+| Ответ / редактирование / удаление / пересылка / копирование | контекст по long-press |
+| Цитата ответа, пометка «изменено», мягкое удаление | `MessageAdapter` |
+| Группы: создание, участники, назначение админа, выход, удаление | `CreateGroupActivity`, `GroupMembersActivity` |
+| Блокировка / разблокировка, удаление переписки | long-press по диалогу |
+| Admin: «войти за пользователя» (impersonation), список всех пользователей | `MainActivity` |
+| Голосовые и видеозвонки (WebRTC), входящие звонки | `CallActivity`, `call/WebRtcClient` |
+| Настройки подключения к БД (host/port/uid/pass/db) | `SettingsActivity` |
+| Отметка прочтения, автообновление (polling) | — |
 | Discord-стиль: тёмная тема, blurple, аватары | весь UI |
 
-Логика и SQL-запросы повторяют десктоп-клиент
-(`LoginForm.cs`, `RegisterForm.cs`, `MainForm.cs`).
+Логика и SQL-запросы повторяют десктоп-клиент (`MainForm.cs`,
+`MainForm_MessageActions.cs`, `CreateGroupForm.cs`, `GroupMembersForm.cs`,
+`IncomingCallForm.cs` и др.).
+
+### Звонки (WebRTC)
+
+Десктоп использует собственный UDP-стек + сигнальный сервер. На Android
+звонки реализованы через **WebRTC** (`org.webrtc`), а обмен SDP/ICE идёт
+через таблицы `call_sessions` / `call_ice` в той же БД — это Android-аналог
+сигнального сервера. STUN: `stun.l.google.com:19302` (для звонков за NAT
+добавьте TURN-сервер в `WebRtcClient`).
 
 ---
 
@@ -81,17 +96,11 @@ sdk.dir=/path/to/Android/Sdk
 
 ## Требования к БД
 
-Таблицы те же, что у десктоп-клиента (`bdauth`):
-`users`, `messages`, `group_chats`, `group_members`, `group_messages`.
-SQL-миграции лежат в репозитории `PISMO_MESSENDGER`
-(`pismo_messenger_migration.sql`).
+Полная схема — в [`docs/schema.sql`](docs/schema.sql): таблицы `users`,
+`messages`, `group_chats`, `group_members`, `group_messages`,
+`user_blocks`, `call_sessions`, `call_participants`, `call_ice`.
+Выполните этот скрипт на сервере MySQL (база `bdauth`).
 
 Сеть устройства должна иметь доступ к MySQL-серверу (порт `3307`).
-
----
-
-## Дальнейшее развитие
-
-В десктоп-клиенте есть звонки (WebRTC), видео-кружки, демонстрация
-экрана, редактирование/удаление/пересылка сообщений. В этой версии
-реализовано ядро мессенджера; перечисленное — следующий этап.
+Параметры подключения можно менять прямо в приложении
+(меню ⋮ → «Настройки подключения») или в `data/Db.kt`.

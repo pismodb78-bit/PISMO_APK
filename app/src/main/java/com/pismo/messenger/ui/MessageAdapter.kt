@@ -1,19 +1,23 @@
 package com.pismo.messenger.ui
 
-import android.graphics.BitmapFactory
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
 import com.pismo.messenger.R
+import com.pismo.messenger.data.AttachKind
 import com.pismo.messenger.data.Message
 import com.pismo.messenger.databinding.ItemMessageBinding
 
 class MessageAdapter(
     private val myId: Int,
-    private val showSenderNames: Boolean
+    private val showSenderNames: Boolean,
+    private val onAction: (Message, View) -> Unit,
+    private val onAttachmentClick: (Message) -> Unit,
+    private val loadImageInto: (Message, ImageView) -> Unit
 ) : RecyclerView.Adapter<MessageAdapter.VH>() {
 
     private val items = ArrayList<Message>()
@@ -28,12 +32,8 @@ class MessageAdapter(
 
     inner class VH(val b: ItemMessageBinding) : RecyclerView.ViewHolder(b.root)
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val b = ItemMessageBinding.inflate(
-            LayoutInflater.from(parent.context), parent, false
-        )
-        return VH(b)
-    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+        VH(ItemMessageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
     override fun getItemCount() = items.size
 
@@ -42,13 +42,19 @@ class MessageAdapter(
         val b = holder.b
         val mine = m.isMine(myId)
 
-        // выравнивание пузыря (root — вертикальный LinearLayout)
         (b.root as LinearLayout).gravity = if (mine) Gravity.END else Gravity.START
-        b.bubble.setBackgroundResource(
-            if (mine) R.drawable.bubble_mine else R.drawable.bubble_other
-        )
+        b.bubble.setBackgroundResource(if (mine) R.drawable.bubble_mine else R.drawable.bubble_other)
 
-        // имя отправителя (только в группах и только для чужих)
+        // цитата ответа
+        if (m.replyToId > 0 && (m.replyPreview != null || m.replySender != null)) {
+            b.replyQuote.visibility = View.VISIBLE
+            b.tvReplySender.text = m.replySender ?: ""
+            b.tvReplyText.text = (m.replyPreview ?: "").ifBlank { "вложение" }
+        } else {
+            b.replyQuote.visibility = View.GONE
+        }
+
+        // имя отправителя (в группах, для чужих)
         if (showSenderNames && !mine && m.senderName.isNotBlank()) {
             b.tvSender.text = m.senderName
             b.tvSender.visibility = View.VISIBLE
@@ -56,35 +62,47 @@ class MessageAdapter(
             b.tvSender.visibility = View.GONE
         }
 
+        // вложения
+        b.ivImage.visibility = View.GONE
+        b.tvAttach.visibility = View.GONE
+        b.ivImage.setImageDrawable(null)
+        if (!m.isDeleted) when (m.attach) {
+            AttachKind.IMAGE -> {
+                b.ivImage.visibility = View.VISIBLE
+                loadImageInto(m, b.ivImage)
+                b.ivImage.setOnClickListener { onAttachmentClick(m) }
+            }
+            AttachKind.AUDIO -> showAttachChip(b, "🎵 Голосовое сообщение", m)
+            AttachKind.VIDEO -> showAttachChip(b, "🎬 Видео", m)
+            AttachKind.FILE -> showAttachChip(b, "📎 ${m.fileName ?: "Файл"}", m)
+            AttachKind.NONE -> {}
+        }
+
         // текст
         if (m.text.isNotBlank()) {
             b.tvText.text = m.text
             b.tvText.visibility = View.VISIBLE
+            b.tvText.alpha = if (m.isDeleted) 0.6f else 1f
         } else {
             b.tvText.visibility = View.GONE
         }
 
-        // картинка
-        if (m.hasImage && m.imageData != null) {
-            val bmp = runCatching {
-                BitmapFactory.decodeByteArray(m.imageData, 0, m.imageData.size)
-            }.getOrNull()
-            if (bmp != null) {
-                b.ivImage.setImageBitmap(bmp)
-                b.ivImage.visibility = View.VISIBLE
-            } else {
-                b.ivImage.visibility = View.GONE
-            }
-        } else {
-            b.ivImage.setImageDrawable(null)
-            b.ivImage.visibility = View.GONE
-        }
-
+        b.tvEdited.visibility = if (m.isEdited && !m.isDeleted) View.VISIBLE else View.GONE
         b.tvTime.text = formatTime(m.createdAt)
+
+        // long-press → действия (для не удалённых)
+        b.bubble.setOnLongClickListener {
+            if (!m.isDeleted) onAction(m, it)
+            true
+        }
     }
 
-    private fun formatTime(raw: String): String {
-        // raw: "yyyy-MM-dd HH:mm" → "HH:mm"
-        return if (raw.length >= 16) raw.substring(11, 16) else raw
+    private fun showAttachChip(b: ItemMessageBinding, label: String, m: Message) {
+        b.tvAttach.visibility = View.VISIBLE
+        b.tvAttach.text = label
+        b.tvAttach.setOnClickListener { onAttachmentClick(m) }
     }
+
+    private fun formatTime(raw: String): String =
+        if (raw.length >= 16) raw.substring(11, 16) else raw
 }

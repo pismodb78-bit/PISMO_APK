@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_chat"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/bg_darkest"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <TextView
+            android:id="@+id/tvBack"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="‹"
+            android:textColor="@color/text_primary"
+            android:textSize="28sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Настройки подключения"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <EditText android:id="@+id/etHost" android:layout_width="match_parent"
+            android:layout_height="50dp" android:layout_marginBottom="10dp"
+            android:background="@drawable/input_bg" android:hint="Сервер (host/IP)"
+            android:inputType="text" android:paddingHorizontal="18dp"
+            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+        <EditText android:id="@+id/etPort" android:layout_width="match_parent"
+            android:layout_height="50dp" android:layout_marginBottom="10dp"
+            android:background="@drawable/input_bg" android:hint="Порт"
+            android:inputType="number" android:paddingHorizontal="18dp"
+            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+        <EditText android:id="@+id/etDatabase" android:layout_width="match_parent"
+            android:layout_height="50dp" android:layout_marginBottom="10dp"
+            android:background="@drawable/input_bg" android:hint="База данных"
+            android:inputType="text" android:paddingHorizontal="18dp"
+            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+        <EditText android:id="@+id/etUser" android:layout_width="match_parent"
+            android:layout_height="50dp" android:layout_marginBottom="10dp"
+            android:background="@drawable/input_bg" android:hint="Пользователь (uid)"
+            android:inputType="text" android:paddingHorizontal="18dp"
+            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+        <EditText android:id="@+id/etPassword" android:layout_width="match_parent"
+            android:layout_height="50dp" android:layout_marginBottom="16dp"
+            android:background="@drawable/input_bg" android:hint="Пароль"
+            android:inputType="textPassword" android:paddingHorizontal="18dp"
+            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+        <Button android:id="@+id/btnTest" android:layout_width="match_parent"
+            android:layout_height="50dp" android:layout_marginBottom="10dp"
+            android:background="@drawable/input_bg" android:text="Проверить соединение"
+            android:textAllCaps="false" android:textColor="@color/text_primary" />
+
+        <Button android:id="@+id/btnSave" android:layout_width="match_parent"
+            android:layout_height="50dp" android:background="@drawable/btn_blurple"
+            android:text="Сохранить" android:textAllCaps="false"
+            android:textColor="@color/white" android:textStyle="bold" />
+
+        <TextView android:id="@+id/tvStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:gravity="center" android:textColor="@color/text_secondary"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

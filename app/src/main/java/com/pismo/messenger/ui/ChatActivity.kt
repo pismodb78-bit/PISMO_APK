@@ -1,14 +1,21 @@
 package com.pismo.messenger.ui
 
+import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.util.LruCache
+import android.view.View
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.pismo.messenger.data.AttachKind
 import com.pismo.messenger.data.Message
 import com.pismo.messenger.data.Repository
 import com.pismo.messenger.data.Session
@@ -20,6 +27,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 class ChatActivity : AppCompatActivity() {
 
@@ -34,12 +42,26 @@ class ChatActivity : AppCompatActivity() {
 
     private var peerId = 0
     private var isGroup = false
+    private var title = ""
     private var pollingJob: Job? = null
+
     private var pendingImage: ByteArray? = null
+    private var pendingFile: ByteArray? = null
+    private var pendingFileName: String? = null
+    private var pendingKind: AttachKind = AttachKind.NONE
+
+    private var replyToId: Int = -1
+    private var editingId: Int = -1
+
+    private val imageCache = LruCache<Int, Bitmap>(40)
 
     private val pickImage = registerForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri: Uri? -> if (uri != null) attachImage(uri) }
+    ) { uri -> if (uri != null) attachImage(uri) }
+
+    private val pickFile = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) attachFile(uri) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,16 +70,34 @@ class ChatActivity : AppCompatActivity() {
 
         peerId = intent.getIntExtra(EXTRA_ID, 0)
         isGroup = intent.getBooleanExtra(EXTRA_IS_GROUP, false)
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Чат"
+        title = intent.getStringExtra(EXTRA_TITLE) ?: "Чат"
         b.tvTitle.text = if (isGroup) "👥 $title" else title
 
-        adapter = MessageAdapter(myId = Session.userId, showSenderNames = isGroup)
+        adapter = MessageAdapter(
+            myId = Session.effectiveId,
+            showSenderNames = isGroup,
+            onAction = ::showMessageActions,
+            onAttachmentClick = ::openAttachment,
+            loadImageInto = ::loadImageInto
+        )
         b.rvMessages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         b.rvMessages.adapter = adapter
 
         b.tvBack.setOnClickListener { finish() }
-        b.btnSend.setOnClickListener { sendMessage() }
-        b.btnAttach.setOnClickListener { pickImage.launch("image/*") }
+        b.btnSend.setOnClickListener { onSend() }
+        b.btnAttach.setOnClickListener { showAttachMenu() }
+        b.btnCancelReply.setOnClickListener { clearReplyEdit() }
+
+        // звонки только для личных чатов
+        if (isGroup) {
+            b.btnCall.visibility = View.GONE
+            b.btnVideoCall.visibility = View.GONE
+            b.btnGroupInfo.setOnClickListener { openGroupInfo() }
+        } else {
+            b.btnGroupInfo.visibility = View.GONE
+            b.btnCall.setOnClickListener { startCall(false) }
+            b.btnVideoCall.setOnClickListener { startCall(true) }
+        }
     }
 
     override fun onResume() {
@@ -85,72 +125,312 @@ class ChatActivity : AppCompatActivity() {
             val msgs: List<Message> = if (isGroup)
                 Repository.loadGroupMessages(peerId)
             else
-                Repository.loadDirectMessages(Session.userId, peerId)
+                Repository.loadDirectMessages(Session.effectiveId, peerId)
 
             val wasEmpty = adapter.isEmpty()
+            val atBottom = !b.rvMessages.canScrollVertically(1)
             adapter.submit(msgs)
-            if (msgs.isNotEmpty() && (wasEmpty || !b.rvMessages.canScrollVertically(1))) {
+            if (msgs.isNotEmpty() && (wasEmpty || atBottom)) {
                 b.rvMessages.scrollToPosition(msgs.size - 1)
             }
-            if (!isGroup) Repository.markRead(Session.userId, peerId)
+            if (!isGroup) Repository.markRead(Session.effectiveId, peerId)
         } catch (e: Exception) {
-            // молча — следующий тик попробует снова
+            // следующий тик попробует снова
         }
     }
 
-    private fun sendMessage() {
+    // ── отправка / редактирование ───────────────────────────────
+    private fun onSend() {
         val text = b.etMessage.text.toString().trim()
-        val img = pendingImage
-        if (text.isBlank() && img == null) return
 
+        if (editingId > 0) {
+            if (text.isBlank()) return
+            val id = editingId
+            clearReplyEdit()
+            b.etMessage.setText("")
+            lifecycleScope.launch {
+                runCatching { Repository.editMessage(isGroup, id, text) }
+                    .onFailure { toast("Ошибка редактирования: ${it.message}") }
+                refresh()
+            }
+            return
+        }
+
+        val img = pendingImage
+        val file = pendingFile
+        if (text.isBlank() && img == null && file == null) return
+
+        val rid = replyToId
+        val fname = pendingFileName
+        val kind = pendingKind
         b.etMessage.setText("")
-        pendingImage = null
-        b.btnAttach.alpha = 1f
+        clearAttachments()
+        clearReplyEdit()
 
         lifecycleScope.launch {
             try {
+                val audio = if (kind == AttachKind.AUDIO) file else null
+                val video = if (kind == AttachKind.VIDEO) file else null
+                val generic = if (kind == AttachKind.FILE) file else null
                 if (isGroup)
-                    Repository.sendGroup(peerId, Session.userId, text, img)
+                    Repository.sendGroup(peerId, Session.effectiveId, text, img, audio, video, generic, fname, rid)
                 else
-                    Repository.sendDirect(Session.userId, peerId, text, img)
+                    Repository.sendDirect(Session.effectiveId, peerId, text, img, audio, video, generic, fname, rid)
                 refresh()
             } catch (e: Exception) {
-                Toast.makeText(this@ChatActivity,
-                    "Ошибка отправки: ${e.message}", Toast.LENGTH_LONG).show()
+                toast("Ошибка отправки: ${e.message}")
             }
         }
+    }
+
+    // ── контекстное меню сообщения ──────────────────────────────
+    private fun showMessageActions(m: Message, anchor: View) {
+        val mine = m.isMine(Session.effectiveId)
+        val actions = buildList {
+            add("Ответить")
+            if (m.text.isNotBlank()) add("Копировать")
+            add("Переслать")
+            if (mine) { add("Редактировать"); add("Удалить") }
+        }
+        AlertDialog.Builder(this)
+            .setItems(actions.toTypedArray()) { _, i ->
+                when (actions[i]) {
+                    "Ответить" -> startReply(m)
+                    "Копировать" -> copyText(m.text)
+                    "Переслать" -> forwardMessage(m)
+                    "Редактировать" -> startEdit(m)
+                    "Удалить" -> confirmDelete(m)
+                }
+            }
+            .show()
+    }
+
+    private fun startReply(m: Message) {
+        replyToId = m.id
+        editingId = -1
+        b.replyBar.visibility = View.VISIBLE
+        b.tvReplyTitle.text = "Ответ • ${m.senderName}"
+        b.tvReplyBody.text = m.text.ifBlank { "вложение" }
+    }
+
+    private fun startEdit(m: Message) {
+        editingId = m.id
+        replyToId = -1
+        b.replyBar.visibility = View.VISIBLE
+        b.tvReplyTitle.text = "Редактирование"
+        b.tvReplyBody.text = m.text
+        b.etMessage.setText(m.text)
+        b.etMessage.setSelection(m.text.length)
+    }
+
+    private fun clearReplyEdit() {
+        replyToId = -1
+        editingId = -1
+        b.replyBar.visibility = View.GONE
+    }
+
+    private fun confirmDelete(m: Message) {
+        AlertDialog.Builder(this)
+            .setMessage("Удалить сообщение? Это действие нельзя отменить.")
+            .setPositiveButton("Удалить") { _, _ ->
+                lifecycleScope.launch {
+                    runCatching { Repository.deleteMessage(isGroup, m.id) }
+                        .onFailure { toast("Ошибка удаления: ${it.message}") }
+                    refresh()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun forwardMessage(m: Message) {
+        lifecycleScope.launch {
+            val convs = runCatching {
+                Repository.loadConversations(Session.effectiveId, Session.isAdmin)
+            }.getOrDefault(emptyList())
+            if (convs.isEmpty()) { toast("Некуда переслать"); return@launch }
+            val titles = convs.map { if (it.isGroup) "👥 ${it.title}" else it.title }.toTypedArray()
+            AlertDialog.Builder(this@ChatActivity)
+                .setTitle("Переслать кому")
+                .setItems(titles) { _, i ->
+                    val target = convs[i]
+                    lifecycleScope.launch {
+                        try {
+                            val img = if (m.attach == AttachKind.IMAGE)
+                                Repository.getAttachment(isGroup, m.id, "image_data") else null
+                            val fwdText = if (m.text.isNotBlank()) m.text else ""
+                            if (target.isGroup)
+                                Repository.sendGroup(target.id, Session.effectiveId, fwdText, img)
+                            else
+                                Repository.sendDirect(Session.effectiveId, target.id, fwdText, img)
+                            toast("Переслано")
+                        } catch (e: Exception) {
+                            toast("Ошибка пересылки: ${e.message}")
+                        }
+                    }
+                }
+                .show()
+        }
+    }
+
+    private fun copyText(text: String) {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("message", text))
+        toast("Скопировано")
+    }
+
+    // ── вложения ────────────────────────────────────────────────
+    private fun showAttachMenu() {
+        AlertDialog.Builder(this)
+            .setItems(arrayOf("📷 Фото", "📎 Файл")) { _, i ->
+                if (i == 0) pickImage.launch("image/*") else pickFile.launch("*/*")
+            }
+            .show()
     }
 
     private fun attachImage(uri: Uri) {
         lifecycleScope.launch {
             try {
-                val bytes = withContext(Dispatchers.IO) { compressImage(uri) }
-                pendingImage = bytes
+                pendingImage = withContext(Dispatchers.IO) { compressImage(uri) }
+                pendingFile = null; pendingKind = AttachKind.IMAGE
                 b.btnAttach.alpha = 0.4f
-                Toast.makeText(this@ChatActivity,
-                    "Фото прикреплено — нажмите ➤", Toast.LENGTH_SHORT).show()
+                toast("Фото прикреплено — нажмите ➤")
             } catch (e: Exception) {
-                Toast.makeText(this@ChatActivity,
-                    "Не удалось прикрепить фото: ${e.message}", Toast.LENGTH_LONG).show()
+                toast("Не удалось прикрепить фото: ${e.message}")
             }
         }
     }
 
-    /** Сжимает выбранное изображение до разумного размера для хранения в BLOB. */
+    private fun attachFile(uri: Uri) {
+        lifecycleScope.launch {
+            try {
+                val (bytes, name, mime) = withContext(Dispatchers.IO) { readFile(uri) }
+                pendingImage = null
+                pendingFile = bytes
+                pendingFileName = name
+                pendingKind = when {
+                    mime?.startsWith("audio") == true -> AttachKind.AUDIO
+                    mime?.startsWith("video") == true -> AttachKind.VIDEO
+                    mime?.startsWith("image") == true -> AttachKind.IMAGE.also { pendingImage = bytes; pendingFile = null }
+                    else -> AttachKind.FILE
+                }
+                b.btnAttach.alpha = 0.4f
+                toast("Файл прикреплён ($name) — нажмите ➤")
+            } catch (e: Exception) {
+                toast("Не удалось прикрепить файл: ${e.message}")
+            }
+        }
+    }
+
+    private fun clearAttachments() {
+        pendingImage = null; pendingFile = null; pendingFileName = null
+        pendingKind = AttachKind.NONE
+        b.btnAttach.alpha = 1f
+    }
+
+    private fun openAttachment(m: Message) {
+        when (m.attach) {
+            AttachKind.IMAGE -> showFullImage(m)
+            AttachKind.AUDIO -> openExternal(m, "audio_data", m.fileName ?: "audio_${m.id}.m4a")
+            AttachKind.VIDEO -> openExternal(m, "video_data", m.fileName ?: "video_${m.id}.mp4")
+            AttachKind.FILE -> openExternal(m, "file_data", m.fileName ?: "file_${m.id}")
+            AttachKind.NONE -> {}
+        }
+    }
+
+    private fun showFullImage(m: Message) {
+        lifecycleScope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                Repository.getAttachment(isGroup, m.id, "image_data")
+            } ?: return@launch
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@launch
+            val iv = ImageView(this@ChatActivity).apply {
+                setImageBitmap(bmp); adjustViewBounds = true
+            }
+            AlertDialog.Builder(this@ChatActivity).setView(iv).show()
+        }
+    }
+
+    private fun openExternal(m: Message, column: String, fileName: String) {
+        lifecycleScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    Repository.getAttachment(isGroup, m.id, column)
+                } ?: return@launch
+                val dir = File(cacheDir, "attachments").apply { mkdirs() }
+                val out = File(dir, fileName)
+                withContext(Dispatchers.IO) { out.writeBytes(bytes) }
+                val uri = FileProvider.getUriForFile(
+                    this@ChatActivity, "$packageName.fileprovider", out
+                )
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(intent, fileName))
+            } catch (e: Exception) {
+                toast("Не удалось открыть: ${e.message}")
+            }
+        }
+    }
+
+    private fun loadImageInto(m: Message, iv: ImageView) {
+        imageCache.get(m.id)?.let { iv.setImageBitmap(it); return }
+        iv.setImageDrawable(null)
+        lifecycleScope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                val bytes = Repository.getAttachment(isGroup, m.id, "image_data") ?: return@withContext null
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+            if (bmp != null) {
+                imageCache.put(m.id, bmp)
+                // вью могла переиспользоваться — проверяем тег не нужен, ставим как есть
+                iv.setImageBitmap(bmp)
+            }
+        }
+    }
+
+    // ── звонки ──────────────────────────────────────────────────
+    private fun startCall(withVideo: Boolean) {
+        val i = Intent(this, CallActivity::class.java).apply {
+            putExtra(CallActivity.EXTRA_PEER_ID, peerId)
+            putExtra(CallActivity.EXTRA_PEER_NAME, title)
+            putExtra(CallActivity.EXTRA_VIDEO, withVideo)
+            putExtra(CallActivity.EXTRA_OUTGOING, true)
+        }
+        startActivity(i)
+    }
+
+    private fun openGroupInfo() {
+        val i = Intent(this, GroupMembersActivity::class.java).apply {
+            putExtra(GroupMembersActivity.EXTRA_GROUP_ID, peerId)
+            putExtra(GroupMembersActivity.EXTRA_GROUP_NAME, title)
+        }
+        startActivity(i)
+    }
+
+    // ── утилиты файлов ──────────────────────────────────────────
+    private data class FileData(val bytes: ByteArray, val name: String, val mime: String?)
+
+    private fun readFile(uri: Uri): FileData {
+        val mime = contentResolver.getType(uri)
+        var name = "file"
+        contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && c.moveToFirst()) name = c.getString(idx) ?: name
+        }
+        val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        return FileData(bytes, name, mime)
+    }
+
     private fun compressImage(uri: Uri): ByteArray {
         contentResolver.openInputStream(uri).use { input ->
             val original = BitmapFactory.decodeStream(input)
                 ?: throw IllegalStateException("decode failed")
             val maxSide = 1280
-            val scale = minOf(
-                1f,
-                maxSide.toFloat() / maxOf(original.width, original.height)
-            )
+            val scale = minOf(1f, maxSide.toFloat() / maxOf(original.width, original.height))
             val bmp = if (scale < 1f) Bitmap.createScaledBitmap(
-                original,
-                (original.width * scale).toInt(),
-                (original.height * scale).toInt(),
-                true
+                original, (original.width * scale).toInt(), (original.height * scale).toInt(), true
             ) else original
             return ByteArrayOutputStream().use { out ->
                 bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
@@ -158,4 +438,7 @@ class ChatActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun toast(msg: String) =
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 }
