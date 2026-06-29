@@ -33,7 +33,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, CreateGroupActivity::class.java))
         }
         b.btnMenu.setOnClickListener { showMenu() }
-        b.tvLogout.visibility = View.GONE
     }
 
     override fun onResume() {
