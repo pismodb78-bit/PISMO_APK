@@ -51,6 +51,7 @@ class CallActivity : AppCompatActivity() {
     private var micOn = true
     private var videoOn = true
     private var ended = false
+    private var activeStartMs = 0L
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -114,7 +115,10 @@ class CallActivity : AppCompatActivity() {
                     track.addSink(b.remoteView)
                 }
             },
-            onConnected = { runOnUiThread { b.tvStatus.text = "На связи" } }
+            onConnected = {
+                runOnUiThread { b.tvStatus.text = "На связи" }
+                if (activeStartMs == 0L) activeStartMs = System.currentTimeMillis()
+            }
         )
         client?.startLocalMedia(withVideo, if (withVideo) b.localView else null)
 
@@ -173,8 +177,19 @@ class CallActivity : AppCompatActivity() {
     private fun reject() {
         lifecycleScope.launch {
             runCatching { Repository.setCallStatus(sessionId, "rejected") }
+            runCatching { Repository.sendDirect(myId, peerId, "Пропущенный/Отменённый звонок", encrypt = false) }
             endCall("Звонок отклонён")
         }
+    }
+
+    /** Записывает в чат сообщение о завершении звонка (как в десктопе). */
+    private suspend fun logCallEnded() {
+        if (peerId <= 0) return
+        val text = if (activeStartMs > 0L) {
+            val sec = ((System.currentTimeMillis() - activeStartMs) / 1000).toInt()
+            "Звонок завершён (${sec / 60}м ${sec % 60}с)"
+        } else "Пропущенный/Отменённый звонок"
+        runCatching { Repository.sendDirect(myId, peerId, text, encrypt = false) }
     }
 
     // ── общий сигнальный цикл ───────────────────────────────────
@@ -228,6 +243,7 @@ class CallActivity : AppCompatActivity() {
     private fun hangup() {
         lifecycleScope.launch {
             runCatching { Repository.setCallStatus(sessionId, "ended") }
+            logCallEnded()
             endCall("Звонок завершён")
         }
     }

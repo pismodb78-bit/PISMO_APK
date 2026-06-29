@@ -69,13 +69,31 @@ object Repository {
         null
     }
 
+    /** Профиль пользователя по id. */
+    suspend fun getUser(id: Int): User? = io { conn ->
+        conn.prepareStatement(
+            "SELECT id, Name, Surname, login, role FROM users WHERE id=?"
+        ).use { st ->
+            st.setInt(1, id)
+            st.executeQuery().use { rs -> if (rs.next()) rs.toUser() else null }
+        }
+    }
+
+    /** Обновление имени/фамилии. */
+    suspend fun updateProfile(id: Int, name: String, surname: String) = io { conn ->
+        conn.prepareStatement("UPDATE users SET Name=?, Surname=? WHERE id=?").use { st ->
+            st.setString(1, name); st.setString(2, surname); st.setInt(3, id); st.executeUpdate()
+        }
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Список диалогов и групп
     // ════════════════════════════════════════════════════════════
     suspend fun loadConversations(myId: Int, isAdmin: Boolean): List<Conversation> = io { conn ->
         val result = ArrayList<Conversation>()
         result += loadGroups(conn, myId)
-        result += if (isAdmin) loadAllUsers(conn, myId) else loadDialogUsers(conn, myId)
+        // Показываем ВСЕХ пользователей БД (а не только тех, с кем была переписка).
+        result += loadDialogUsers(conn, myId)
         result
     }
 
@@ -89,23 +107,6 @@ object Repository {
             st.executeQuery().use { rs -> while (rs.next()) list += rs.toUser() }
         }
         list
-    }
-
-    private fun loadAllUsers(conn: Connection, myId: Int): List<Conversation> {
-        val list = ArrayList<Conversation>()
-        conn.prepareStatement(
-            "SELECT id, Name, Surname, login FROM users WHERE id<>? ORDER BY Name"
-        ).use { st ->
-            st.setInt(1, myId)
-            st.executeQuery().use { rs ->
-                while (rs.next()) list += Conversation(
-                    id = rs.getInt("id"),
-                    title = buildName(rs.getString("Name"), rs.getString("Surname"), rs.getString("login")),
-                    lastMessage = "", unread = 0, isGroup = false
-                )
-            }
-        }
-        return list
     }
 
     private fun loadDialogUsers(conn: Connection, myId: Int): List<Conversation> {
@@ -124,7 +125,6 @@ object Repository {
                    OR (m.sender_id=u.id AND m.receiver_id=?)
             WHERE u.id<>?
             GROUP BY u.id, u.Name, u.Surname, u.login
-            HAVING last_time IS NOT NULL
             ORDER BY last_time DESC, u.Name ASC
         """.trimIndent()
         conn.prepareStatement(sql).use { st ->
@@ -133,7 +133,7 @@ object Repository {
                 while (rs.next()) list += Conversation(
                     id = rs.getInt("id"),
                     title = buildName(rs.getString("Name"), rs.getString("Surname"), rs.getString("login")),
-                    lastMessage = rs.getString("last_msg") ?: "",
+                    lastMessage = Crypto.decrypt(rs.getString("last_msg") ?: ""),
                     unread = rs.getInt("unread"), isGroup = false
                 )
             }
@@ -160,7 +160,7 @@ object Repository {
                     while (rs.next()) list += Conversation(
                         id = rs.getInt("id"),
                         title = rs.getString("name") ?: "Группа",
-                        lastMessage = rs.getString("last_msg") ?: "",
+                        lastMessage = Crypto.decrypt(rs.getString("last_msg") ?: ""),
                         unread = 0, isGroup = true,
                         memberCount = rs.getInt("member_count")
                     )
@@ -189,10 +189,12 @@ object Repository {
         conn: Connection, table: String, where: String,
         bind: (java.sql.PreparedStatement) -> Unit
     ): List<Message> {
+        // group_messages не имеет колонки is_read — подставляем 0.
+        val readExpr = if (table == "messages") "m.is_read" else "0"
         // Богатый запрос (v2-схема: reply_to_id/edited_at/is_deleted + вложения).
         val rich = """
             SELECT m.id, m.sender_id, m.text, m.created_at,
-                   m.reply_to_id, m.edited_at, m.is_deleted,
+                   m.reply_to_id, m.edited_at, m.is_deleted, $readExpr AS is_read,
                    (m.image_data IS NOT NULL) AS has_img,
                    (m.audio_data IS NOT NULL) AS has_aud,
                    (m.video_data IS NOT NULL) AS has_vid,
@@ -249,9 +251,10 @@ object Repository {
         myId: Int, themId: Int, text: String,
         image: ByteArray? = null, audio: ByteArray? = null,
         video: ByteArray? = null, file: ByteArray? = null, fileName: String? = null,
-        replyToId: Int = -1
+        replyToId: Int = -1, encrypt: Boolean = true
     ) = io { conn ->
-        insertMessage(conn, "messages", "receiver_id", themId, myId, text,
+        val t = if (encrypt) Crypto.encrypt(text) else text
+        insertMessage(conn, "messages", "receiver_id", themId, myId, t,
             image, audio, video, file, fileName, replyToId)
     }
 
@@ -259,9 +262,10 @@ object Repository {
         groupId: Int, myId: Int, text: String,
         image: ByteArray? = null, audio: ByteArray? = null,
         video: ByteArray? = null, file: ByteArray? = null, fileName: String? = null,
-        replyToId: Int = -1
+        replyToId: Int = -1, encrypt: Boolean = true
     ) = io { conn ->
-        insertMessage(conn, "group_messages", "group_id", groupId, myId, text,
+        val t = if (encrypt) Crypto.encrypt(text) else text
+        insertMessage(conn, "group_messages", "group_id", groupId, myId, t,
             image, audio, video, file, fileName, replyToId)
     }
 
@@ -297,7 +301,7 @@ object Repository {
     suspend fun editMessage(isGroup: Boolean, msgId: Int, newText: String) = io { conn ->
         val table = if (isGroup) "group_messages" else "messages"
         conn.prepareStatement("UPDATE $table SET text=?, edited_at=NOW() WHERE id=?").use { st ->
-            st.setString(1, newText); st.setInt(2, msgId); st.executeUpdate()
+            st.setString(1, Crypto.encrypt(newText)); st.setInt(2, msgId); st.executeUpdate()
         }
     }
 
@@ -626,13 +630,13 @@ object Repository {
         id = getInt("id"),
         senderId = getInt("sender_id"),
         senderName = senderStr(),
-        text = getString("text") ?: "",
+        text = Crypto.decrypt(getString("text") ?: ""),
         createdAt = timeStr(),
         attach = attachOf(this)
     )
 
     private fun ResultSet.toRichMessage(): Message {
-        val replyText = getString("reply_text")
+        val replyText = getString("reply_text")?.let { Crypto.decrypt(it) }
         val replySender = runCatching {
             (getString("reply_sender") ?: "").ifBlank { getString("reply_login") ?: "" }
         }.getOrNull()
@@ -640,12 +644,13 @@ object Repository {
             id = getInt("id"),
             senderId = getInt("sender_id"),
             senderName = senderStr(),
-            text = getString("text") ?: "",
+            text = Crypto.decrypt(getString("text") ?: ""),
             createdAt = timeStr(),
             attach = attachOf(this),
             fileName = getString("file_name"),
             isEdited = runCatching { getTimestamp("edited_at") != null }.getOrDefault(false),
             isDeleted = runCatching { getBoolean("is_deleted") }.getOrDefault(false),
+            isRead = runCatching { getBoolean("is_read") }.getOrDefault(false),
             replyToId = runCatching { getInt("reply_to_id") }.getOrDefault(0).let { if (wasNull()) -1 else it },
             replyPreview = replyText,
             replySender = replySender

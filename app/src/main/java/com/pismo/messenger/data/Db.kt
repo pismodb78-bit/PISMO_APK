@@ -29,7 +29,8 @@ object Db {
 
     private val jdbcUrl: String
         get() = "jdbc:mysql://$host:$port/$database" +
-                "?useUnicode=true&characterEncoding=utf8" +
+                "?useUnicode=true&characterEncoding=UTF-8&characterSetResults=UTF-8" +
+                "&connectionCollation=utf8mb4_unicode_ci" +
                 "&useSSL=false&allowPublicKeyRetrieval=true" +
                 "&connectTimeout=8000&socketTimeout=15000" +
                 "&autoReconnect=true&serverTimezone=UTC"
@@ -37,6 +38,11 @@ object Db {
     /** Открывает новое соединение. Вызывать только на Dispatchers.IO. */
     fun open(): Connection {
         check(driverLoaded) { "MySQL JDBC driver не загружен" }
-        return DriverManager.getConnection(jdbcUrl, user, password)
+        val conn = DriverManager.getConnection(jdbcUrl, user, password)
+        // Гарантируем UTF-8 для кириллицы независимо от настроек драйвера.
+        runCatching {
+            conn.createStatement().use { it.execute("SET NAMES utf8mb4") }
+        }
+        return conn
     }
 }

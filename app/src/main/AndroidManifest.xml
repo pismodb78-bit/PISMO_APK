@@ -35,6 +35,8 @@
         <activity android:name=".ui.CreateGroupActivity" android:exported="false" />
         <activity android:name=".ui.GroupMembersActivity" android:exported="false" />
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
+        <activity android:name=".ui.CircleRecordActivity" android:exported="false" />
+        <activity android:name=".ui.ProfileActivity" android:exported="false" />
         <activity
             android:name=".ui.CallActivity"
             android:exported="false"

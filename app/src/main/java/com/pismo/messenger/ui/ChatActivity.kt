@@ -1,9 +1,12 @@
 package com.pismo.messenger.ui
 
+import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.util.LruCache
@@ -12,8 +15,10 @@ import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import com.pismo.messenger.util.MediaRec
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.pismo.messenger.data.AttachKind
 import com.pismo.messenger.data.Message
@@ -55,6 +60,15 @@ class ChatActivity : AppCompatActivity() {
 
     private val imageCache = LruCache<Int, Bitmap>(40)
 
+    private val recorder = MediaRec()
+    private var isRecording = false
+    private var recordTimerJob: Job? = null
+    private var player: MediaPlayer? = null
+
+    private val micPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) startRecording() else toast("Нет доступа к микрофону") }
+
     private val pickImage = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) attachImage(uri) }
@@ -87,6 +101,11 @@ class ChatActivity : AppCompatActivity() {
         b.btnSend.setOnClickListener { onSend() }
         b.btnAttach.setOnClickListener { showAttachMenu() }
         b.btnCancelReply.setOnClickListener { clearReplyEdit() }
+        b.btnCancelAttach.setOnClickListener {
+            if (isRecording) cancelRecording() else clearAttachments()
+        }
+        b.btnMic.setOnClickListener { toggleRecording() }
+        b.btnCircle.setOnClickListener { recordCircle() }
 
         // звонки только для личных чатов
         if (isGroup) {
@@ -108,6 +127,8 @@ class ChatActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         pollingJob?.cancel()
+        if (isRecording) cancelRecording()
+        player?.release(); player = null
     }
 
     private fun startPolling() {
@@ -291,10 +312,10 @@ class ChatActivity : AppCompatActivity() {
     private fun attachImage(uri: Uri) {
         lifecycleScope.launch {
             try {
-                pendingImage = withContext(Dispatchers.IO) { compressImage(uri) }
-                pendingFile = null; pendingKind = AttachKind.IMAGE
-                b.btnAttach.alpha = 0.4f
-                toast("Фото прикреплено — нажмите ➤")
+                val bytes = withContext(Dispatchers.IO) { compressImage(uri) }
+                pendingImage = bytes
+                pendingFile = null; pendingFileName = null; pendingKind = AttachKind.IMAGE
+                showAttachPreview("Фото", bytes)
             } catch (e: Exception) {
                 toast("Не удалось прикрепить фото: ${e.message}")
             }
@@ -314,27 +335,118 @@ class ChatActivity : AppCompatActivity() {
                     mime?.startsWith("image") == true -> AttachKind.IMAGE.also { pendingImage = bytes; pendingFile = null }
                     else -> AttachKind.FILE
                 }
-                b.btnAttach.alpha = 0.4f
-                toast("Файл прикреплён ($name) — нажмите ➤")
+                val label = when (pendingKind) {
+                    AttachKind.AUDIO -> "🎵 $name"
+                    AttachKind.VIDEO -> "🎬 $name"
+                    AttachKind.IMAGE -> "🖼 $name"
+                    else -> "📎 $name"
+                }
+                showAttachPreview(label, if (pendingKind == AttachKind.IMAGE) bytes else null)
             } catch (e: Exception) {
                 toast("Не удалось прикрепить файл: ${e.message}")
             }
         }
     }
 
+    private fun showAttachPreview(label: String, imageBytes: ByteArray?) {
+        b.attachBar.visibility = View.VISIBLE
+        b.tvAttachName.text = label
+        if (imageBytes != null) {
+            val bmp = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+            b.ivAttachPreview.setImageBitmap(bmp)
+            b.ivAttachPreview.visibility = View.VISIBLE
+        } else {
+            b.ivAttachPreview.visibility = View.GONE
+        }
+    }
+
     private fun clearAttachments() {
         pendingImage = null; pendingFile = null; pendingFileName = null
         pendingKind = AttachKind.NONE
-        b.btnAttach.alpha = 1f
+        b.attachBar.visibility = View.GONE
+        b.ivAttachPreview.setImageDrawable(null)
     }
 
     private fun openAttachment(m: Message) {
         when (m.attach) {
             AttachKind.IMAGE -> showFullImage(m)
-            AttachKind.AUDIO -> openExternal(m, "audio_data", m.fileName ?: "audio_${m.id}.m4a")
-            AttachKind.VIDEO -> openExternal(m, "video_data", m.fileName ?: "video_${m.id}.mp4")
+            AttachKind.AUDIO -> playAudioInApp(m)
+            AttachKind.VIDEO -> playVideoInApp(m)
             AttachKind.FILE -> openExternal(m, "file_data", m.fileName ?: "file_${m.id}")
             AttachKind.NONE -> {}
+        }
+    }
+
+    // ── запись голоса ───────────────────────────────────────────
+    private fun toggleRecording() {
+        if (isRecording) stopRecordingAndAttach()
+        else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            else startRecording()
+        }
+    }
+
+    private fun startRecording() {
+        clearAttachments()
+        val dir = java.io.File(cacheDir, "voice")
+        if (!recorder.start(dir)) { toast("Не удалось начать запись"); return }
+        isRecording = true
+        b.btnMic.alpha = 0.4f
+        b.attachBar.visibility = View.VISIBLE
+        b.ivAttachPreview.visibility = View.GONE
+        recordTimerJob = lifecycleScope.launch {
+            while (isActive && isRecording) {
+                val sec = ((System.currentTimeMillis() - recorder.startMs) / 1000).toInt()
+                b.tvAttachName.text = "🔴 Запись… ${sec / 60}:${"%02d".format(sec % 60)}"
+                delay(500)
+            }
+        }
+    }
+
+    private fun stopRecordingAndAttach() {
+        recordTimerJob?.cancel()
+        isRecording = false
+        b.btnMic.alpha = 1f
+        val sec = recorder.stop()
+        val file = recorder.outputFile
+        if (file == null || sec < 0) { clearAttachments(); return }
+        val bytes = runCatching { file.readBytes() }.getOrNull()
+        if (bytes == null) { clearAttachments(); return }
+        pendingImage = null
+        pendingFile = bytes
+        pendingKind = AttachKind.AUDIO
+        pendingFileName = "voice_${sec}.m4a"
+        showAttachPreview("🎵 Голосовое ${sec} сек", null)
+    }
+
+    private fun cancelRecording() {
+        recordTimerJob?.cancel()
+        isRecording = false
+        b.btnMic.alpha = 1f
+        recorder.cancel()
+        clearAttachments()
+    }
+
+    private fun playAudioInApp(m: Message) {
+        lifecycleScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    Repository.getAttachment(isGroup, m.id, "audio_data")
+                } ?: return@launch
+                val tmp = java.io.File(cacheDir, "play_${m.id}.m4a")
+                withContext(Dispatchers.IO) { tmp.writeBytes(bytes) }
+                player?.release()
+                player = MediaPlayer().apply {
+                    setDataSource(tmp.absolutePath)
+                    setOnCompletionListener { it.release(); if (player === it) player = null }
+                    prepare(); start()
+                }
+                toast("▶ Воспроизведение…")
+            } catch (e: Exception) {
+                toast("Не удалось воспроизвести: ${e.message}")
+            }
         }
     }
 
@@ -349,6 +461,76 @@ class ChatActivity : AppCompatActivity() {
             }
             AlertDialog.Builder(this@ChatActivity).setView(iv).show()
         }
+    }
+
+    private fun playVideoInApp(m: Message) {
+        val circle = m.fileName?.startsWith("circle") == true
+        lifecycleScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    Repository.getAttachment(isGroup, m.id, "video_data")
+                } ?: return@launch
+                val tmp = java.io.File(cacheDir, "vid_${m.id}.mp4")
+                withContext(Dispatchers.IO) { tmp.writeBytes(bytes) }
+
+                val size = (resources.displayMetrics.density * if (circle) 280 else 320).toInt()
+                val texture = android.view.TextureView(this@ChatActivity)
+                if (circle) {
+                    texture.clipToOutline = true
+                    texture.outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(v: View, o: android.graphics.Outline) =
+                            o.setOval(0, 0, v.width, v.height)
+                    }
+                }
+                var mp: MediaPlayer? = null
+                texture.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                        mp = MediaPlayer().apply {
+                            setDataSource(tmp.absolutePath)
+                            setSurface(android.view.Surface(st))
+                            isLooping = circle
+                            setOnPreparedListener { it.start() }
+                            prepare()
+                        }
+                    }
+                    override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                        mp?.release(); mp = null; return true
+                    }
+                }
+                val container = android.widget.FrameLayout(this@ChatActivity)
+                container.addView(texture, android.widget.FrameLayout.LayoutParams(size, size).apply {
+                    gravity = android.view.Gravity.CENTER
+                })
+                AlertDialog.Builder(this@ChatActivity)
+                    .setView(container)
+                    .setOnDismissListener { mp?.release(); mp = null }
+                    .show()
+            } catch (e: Exception) {
+                toast("Не удалось воспроизвести: ${e.message}")
+            }
+        }
+    }
+
+    private val circleLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val path = res.data?.getStringExtra(CircleRecordActivity.RESULT_PATH) ?: return@registerForActivityResult
+        val sec = res.data?.getIntExtra(CircleRecordActivity.RESULT_SECONDS, 0) ?: 0
+        lifecycleScope.launch {
+            val bytes = withContext(Dispatchers.IO) { runCatching { java.io.File(path).readBytes() }.getOrNull() }
+            if (bytes == null) { toast("Не удалось прочитать кружок"); return@launch }
+            pendingImage = null
+            pendingFile = bytes
+            pendingKind = AttachKind.VIDEO
+            pendingFileName = "circle_${sec}.mp4"
+            showAttachPreview("⭕ Видео-кружок ${sec} сек", null)
+        }
+    }
+
+    private fun recordCircle() {
+        circleLauncher.launch(Intent(this, CircleRecordActivity::class.java))
     }
 
     private fun openExternal(m: Message, column: String, fileName: String) {

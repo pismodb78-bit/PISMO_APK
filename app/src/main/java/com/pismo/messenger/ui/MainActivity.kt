@@ -62,13 +62,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMenu() {
-        val items = mutableListOf("Сменить пароль", "Настройки подключения")
+        val items = mutableListOf("Мой профиль", "Сменить пароль", "Настройки подключения")
         if (Session.isAdmin && !Session.isImpersonating) items.add("Войти за пользователя")
         if (Session.isImpersonating) items.add("Выйти из режима пользователя")
         items.add("Выход")
         AlertDialog.Builder(this)
             .setItems(items.toTypedArray()) { _, i ->
                 when (items[i]) {
+                    "Мой профиль" -> startActivity(Intent(this, ProfileActivity::class.java))
                     "Сменить пароль" -> startActivity(Intent(this, ChangePasswordActivity::class.java))
                     "Настройки подключения" -> startActivity(Intent(this, SettingsActivity::class.java))
                     "Войти за пользователя" -> chooseImpersonation()
@@ -141,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val blocked = Repository.isBlocked(Session.effectiveId, c.id)
             val items = arrayOf(
-                "Открыть", "📞 Позвонить", "📹 Видеозвонок",
+                "Открыть", "Профиль", "📞 Позвонить", "📹 Видеозвонок",
                 if (blocked) "Разблокировать" else "Заблокировать",
                 "Удалить переписку"
             )
@@ -150,10 +151,12 @@ class MainActivity : AppCompatActivity() {
                 .setItems(items) { _, i ->
                     when (i) {
                         0 -> openChat(c)
-                        1 -> call(c, false)
-                        2 -> call(c, true)
-                        3 -> toggleBlock(c, blocked)
-                        4 -> deleteConversation(c)
+                        1 -> startActivity(Intent(this@MainActivity, ProfileActivity::class.java)
+                            .putExtra(ProfileActivity.EXTRA_USER_ID, c.id))
+                        2 -> call(c, false)
+                        3 -> call(c, true)
+                        4 -> toggleBlock(c, blocked)
+                        5 -> deleteConversation(c)
                     }
                 }
                 .show()

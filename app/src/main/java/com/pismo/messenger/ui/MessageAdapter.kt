@@ -72,8 +72,10 @@ class MessageAdapter(
                 loadImageInto(m, b.ivImage)
                 b.ivImage.setOnClickListener { onAttachmentClick(m) }
             }
-            AttachKind.AUDIO -> showAttachChip(b, "🎵 Голосовое сообщение", m)
-            AttachKind.VIDEO -> showAttachChip(b, "🎬 Видео", m)
+            AttachKind.AUDIO -> showAttachChip(b, "🎵 Голосовое ${voiceSeconds(m.fileName)} ▶", m)
+            AttachKind.VIDEO ->
+                if (isCircle(m.fileName)) showAttachChip(b, "⭕ Видео-кружок ▶", m)
+                else showAttachChip(b, "🎬 Видео ▶", m)
             AttachKind.FILE -> showAttachChip(b, "📎 ${m.fileName ?: "Файл"}", m)
             AttachKind.NONE -> {}
         }
@@ -88,7 +90,10 @@ class MessageAdapter(
         }
 
         b.tvEdited.visibility = if (m.isEdited && !m.isDeleted) View.VISIBLE else View.GONE
-        b.tvTime.text = formatTime(m.createdAt)
+        // Галочки статуса (только для личных чатов и своих сообщений):
+        // ✓ — отправлено, ✓✓ — прочитано.
+        val check = if (mine && !showSenderNames) if (m.isRead) "  ✓✓" else "  ✓" else ""
+        b.tvTime.text = formatTime(m.createdAt) + check
 
         // long-press → действия (для не удалённых)
         b.bubble.setOnLongClickListener {
@@ -105,4 +110,13 @@ class MessageAdapter(
 
     private fun formatTime(raw: String): String =
         if (raw.length >= 16) raw.substring(11, 16) else raw
+
+    private fun isCircle(fileName: String?): Boolean =
+        fileName?.startsWith("circle") == true
+
+    /** "voice_12.m4a" → "12 сек". */
+    private fun voiceSeconds(fileName: String?): String {
+        val sec = fileName?.substringAfter("voice_", "")?.substringBefore(".")?.toIntOrNull()
+        return if (sec != null) "$sec сек" else "сообщение"
+    }
 }

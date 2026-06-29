@@ -66,5 +66,14 @@ dependencies {
     implementation("mysql:mysql-connector-java:5.1.49")
 
     // WebRTC — аудио/видео звонки (сигнализация SDP/ICE через БД).
-    implementation("org.webrtc:google-webrtc:1.0.32006")
+    // Поддерживаемый форк (пакет остаётся org.webrtc).
+    implementation("io.github.webrtc-sdk:android:114.5735.08")
+
+    // CameraX — запись видео-кружочков.
+    val camerax = "1.3.4"
+    implementation("androidx.camera:camera-core:$camerax")
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-video:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
 }

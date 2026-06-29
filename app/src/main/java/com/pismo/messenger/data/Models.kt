@@ -37,6 +37,7 @@ data class Message(
     val fileName: String? = null,
     val isEdited: Boolean = false,
     val isDeleted: Boolean = false,
+    val isRead: Boolean = false,
     val replyToId: Int = -1,
     val replyPreview: String? = null,
     val replySender: String? = null

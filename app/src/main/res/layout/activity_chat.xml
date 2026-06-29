@@ -119,6 +119,47 @@
         android:paddingHorizontal="10dp"
         android:paddingVertical="8dp" />
 
+    <!-- превью прикреплённого вложения -->
+    <LinearLayout
+        android:id="@+id/attachBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg_dark"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/ivAttachPreview"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="10dp"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvAttachName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="middle"
+            android:maxLines="1"
+            android:text=""
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnCancelAttach"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="✕"
+            android:textColor="@color/red"
+            android:textSize="18sp" />
+    </LinearLayout>
+
     <!-- input bar -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -135,6 +176,22 @@
             android:gravity="center"
             android:text="📎"
             android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/btnMic"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:gravity="center"
+            android:text="🎙"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/btnCircle"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:gravity="center"
+            android:text="⭕"
+            android:textSize="18sp" />
 
         <EditText
             android:id="@+id/etMessage"
