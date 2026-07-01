@@ -79,18 +79,24 @@ CREATE TABLE IF NOT EXISTS `user_blocks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Звонки -------------------------------------------------------
+-- Колонки caller_sdp / callee_sdp — те же, что использует ПК-клиент.
+-- ICE-кандидаты вкладываются прямо в SDP (non-trickle), отдельная
+-- таблица для базового звонка не нужна.
 CREATE TABLE IF NOT EXISTS `call_sessions` (
-  `id`          INT(10) UNSIGNED NOT NULL AUTO_INCREMENT,
-  `caller_id`   INT(10) UNSIGNED NOT NULL,
-  `callee_id`   INT(10) UNSIGNED      DEFAULT NULL,
-  `group_id`    INT(10) UNSIGNED      DEFAULT NULL,
-  `status`      VARCHAR(16)  NOT NULL DEFAULT 'ringing', -- ringing|active|rejected|ended
-  `has_video`   TINYINT(1)   NOT NULL DEFAULT 0,
-  `sdp_offer`   LONGTEXT              DEFAULT NULL,
-  `sdp_answer`  LONGTEXT              DEFAULT NULL,
-  `answered_at` DATETIME              DEFAULT NULL,
-  `ended_at`    DATETIME              DEFAULT NULL,
-  `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `id`             INT(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `caller_id`      INT(10) UNSIGNED NOT NULL,
+  `callee_id`      INT(10) UNSIGNED      DEFAULT NULL,
+  `group_id`       INT(10) UNSIGNED      DEFAULT NULL,
+  `status`         VARCHAR(16)  NOT NULL DEFAULT 'ringing', -- ringing|active|rejected|ended
+  `has_video`      TINYINT(1)   NOT NULL DEFAULT 0,
+  `caller_sdp`     LONGTEXT              DEFAULT NULL,
+  `callee_sdp`     LONGTEXT              DEFAULT NULL,
+  `renego_offer`   LONGTEXT              DEFAULT NULL,
+  `renego_answer`  LONGTEXT              DEFAULT NULL,
+  `renego_version` INT          NOT NULL DEFAULT 0,
+  `answered_at`    DATETIME              DEFAULT NULL,
+  `ended_at`       DATETIME              DEFAULT NULL,
+  `created_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -99,15 +105,4 @@ CREATE TABLE IF NOT EXISTS `call_participants` (
   `user_id`   INT(10) UNSIGNED NOT NULL,
   `joined_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`call_id`, `user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ICE-кандидаты для WebRTC-сигнализации через БД --------------
-CREATE TABLE IF NOT EXISTS `call_ice` (
-  `id`         INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
-  `call_id`    INT(10) UNSIGNED NOT NULL,
-  `sender_id`  INT(10) UNSIGNED NOT NULL,
-  `candidate`  TEXT NOT NULL,
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_call` (`call_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

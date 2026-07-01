@@ -543,16 +543,28 @@ object Repository {
         }
     }
 
-    // ── WebRTC-сигнализация через БД ────────────────────────────
-    suspend fun setSdp(sessionId: Int, isOffer: Boolean, sdp: String) = io { conn ->
-        val col = if (isOffer) "sdp_offer" else "sdp_answer"
-        conn.prepareStatement("UPDATE call_sessions SET $col=? WHERE id=?").use { st ->
-            st.setString(1, sdp); st.setInt(2, sessionId); st.executeUpdate()
-        }
+    // ── WebRTC-сигнализация через БД (совместимо с ПК-клиентом) ──
+    // ПК использует колонки caller_sdp / callee_sdp и вкладывает ICE-кандидаты
+    // прямо в SDP (non-trickle), поэтому отдельная таблица ICE не нужна.
+
+    /** Звонящий записывает свой offer SDP. */
+    suspend fun setCallerSdp(sessionId: Int, sdp: String) = io { conn ->
+        conn.prepareStatement(
+            "UPDATE call_sessions SET caller_sdp=?, status='ringing' WHERE id=?"
+        ).use { st -> st.setString(1, sdp); st.setInt(2, sessionId); st.executeUpdate() }
     }
 
-    suspend fun getSdp(sessionId: Int, isOffer: Boolean): String? = withContext(Dispatchers.IO) {
-        val col = if (isOffer) "sdp_offer" else "sdp_answer"
+    /** Принимающий записывает свой answer SDP и переводит звонок в active. */
+    suspend fun setCalleeSdp(sessionId: Int, sdp: String) = io { conn ->
+        conn.prepareStatement(
+            "UPDATE call_sessions SET callee_sdp=?, status='active', answered_at=NOW() WHERE id=?"
+        ).use { st -> st.setString(1, sdp); st.setInt(2, sessionId); st.executeUpdate() }
+    }
+
+    suspend fun getCallerSdp(sessionId: Int): String? = getColumn(sessionId, "caller_sdp")
+    suspend fun getCalleeSdp(sessionId: Int): String? = getColumn(sessionId, "callee_sdp")
+
+    private suspend fun getColumn(sessionId: Int, col: String): String? = withContext(Dispatchers.IO) {
         runCatching {
             useConn { conn ->
                 conn.prepareStatement("SELECT $col FROM call_sessions WHERE id=?").use { st ->
@@ -562,33 +574,6 @@ object Repository {
             }
         }.getOrNull()
     }
-
-    suspend fun addIce(sessionId: Int, senderId: Int, candidate: String) = io { conn ->
-        conn.prepareStatement(
-            "INSERT INTO call_ice (call_id, sender_id, candidate) VALUES (?, ?, ?)"
-        ).use { st ->
-            st.setInt(1, sessionId); st.setInt(2, senderId); st.setString(3, candidate); st.executeUpdate()
-        }
-    }
-
-    /** ICE-кандидаты собеседника после afterId. @return пары (id, candidate). */
-    suspend fun getIce(sessionId: Int, exceptSenderId: Int, afterId: Int): List<Pair<Int, String>> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                useConn { conn ->
-                    val list = ArrayList<Pair<Int, String>>()
-                    conn.prepareStatement(
-                        "SELECT id, candidate FROM call_ice WHERE call_id=? AND sender_id<>? AND id>? ORDER BY id ASC"
-                    ).use { st ->
-                        st.setInt(1, sessionId); st.setInt(2, exceptSenderId); st.setInt(3, afterId)
-                        st.executeQuery().use { rs ->
-                            while (rs.next()) list += rs.getInt(1) to (rs.getString(2) ?: "")
-                        }
-                    }
-                    list
-                }
-            }.getOrDefault(emptyList())
-        }
 
     // ════════════════════════════════════════════════════════════
     //  helpers

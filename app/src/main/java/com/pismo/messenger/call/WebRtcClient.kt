@@ -21,17 +21,19 @@ import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 
 /**
- * Обёртка над WebRTC PeerConnection. Сигнализация (SDP/ICE) идёт через БД
- * (таблицы call_sessions, call_ice) — это Android-аналог сигнального
- * сервера десктоп-клиента (WebSocketSignalingServer/Client).
+ * Обёртка над WebRTC PeerConnection. Совместима с ПК-клиентом: сигнализация
+ * идёт через колонки call_sessions.caller_sdp / callee_sdp, а ICE-кандидаты
+ * вкладываются прямо в SDP (non-trickle — ждём завершения сбора ICE).
  */
 class WebRtcClient(
     private val context: Context,
     private val eglBase: EglBase,
-    private val onLocalIce: (IceCandidate) -> Unit,
     private val onRemoteVideo: (VideoTrack) -> Unit,
     private val onConnected: () -> Unit
 ) {
+    // Ждём завершения сбора ICE, затем отдаём полный SDP (non-trickle) —
+    // так же, как это делает ПК-клиент.
+    private var sdpReady: ((String) -> Unit)? = null
     private val factory: PeerConnectionFactory
     private var pc: PeerConnection? = null
 
@@ -63,7 +65,7 @@ class WebRtcClient(
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
         pc = factory.createPeerConnection(config, object : PeerConnection.Observer {
-            override fun onIceCandidate(c: IceCandidate) = onLocalIce(c)
+            override fun onIceCandidate(c: IceCandidate) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 if (state == PeerConnection.IceConnectionState.CONNECTED ||
                     state == PeerConnection.IceConnectionState.COMPLETED
@@ -74,7 +76,9 @@ class WebRtcClient(
             }
             override fun onSignalingChange(p0: PeerConnection.SignalingState?) {}
             override fun onIceConnectionReceivingChange(p0: Boolean) {}
-            override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {}
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {
+                if (state == PeerConnection.IceGatheringState.COMPLETE) emitLocalSdp()
+            }
             override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {}
             override fun onAddStream(p0: org.webrtc.MediaStream?) {}
             override fun onRemoveStream(p0: org.webrtc.MediaStream?) {}
@@ -111,12 +115,35 @@ class WebRtcClient(
         return enumerator.deviceNames.firstOrNull()?.let { enumerator.createCapturer(it, null) }
     }
 
-    fun createOffer(onSdp: (SessionDescription) -> Unit) {
-        pc?.createOffer(simpleSdpObserver(onSdp), mediaConstraints())
+    /**
+     * Создаёт offer, устанавливает local description и отдаёт ПОЛНЫЙ SDP
+     * (с уже собранными ICE-кандидатами) через onFullSdp — так же, как ПК.
+     */
+    fun createOffer(onFullSdp: (String) -> Unit) {
+        sdpReady = onFullSdp
+        pc?.createOffer(setLocalObserver(), mediaConstraints())
+        armGatheringTimeout()
     }
 
-    fun createAnswer(onSdp: (SessionDescription) -> Unit) {
-        pc?.createAnswer(simpleSdpObserver(onSdp), mediaConstraints())
+    fun createAnswer(onFullSdp: (String) -> Unit) {
+        sdpReady = onFullSdp
+        pc?.createAnswer(setLocalObserver(), mediaConstraints())
+        armGatheringTimeout()
+    }
+
+    /** Вызывается когда сбор ICE завершён — отдаём финальный SDP один раз. */
+    private fun emitLocalSdp() {
+        val cb = sdpReady ?: return
+        val sdp = pc?.localDescription?.description ?: return
+        sdpReady = null
+        cb(sdp)
+    }
+
+    /** Фолбэк: если gathering «завис», отдаём то, что успели собрать (через 5с). */
+    private fun armGatheringTimeout() {
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            emitLocalSdp()
+        }, 5000)
     }
 
     fun setRemoteDescription(type: SessionDescription.Type, sdp: String) {
@@ -126,10 +153,6 @@ class WebRtcClient(
             override fun onCreateFailure(p0: String?) {}
             override fun onSetFailure(p0: String?) {}
         }, SessionDescription(type, sdp))
-    }
-
-    fun addRemoteIce(candidate: IceCandidate) {
-        pc?.addIceCandidate(candidate)
     }
 
     fun setMicEnabled(enabled: Boolean) {
@@ -160,7 +183,8 @@ class WebRtcClient(
         mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
     }
 
-    private fun simpleSdpObserver(onSdp: (SessionDescription) -> Unit) = object : SdpObserver {
+    /** Устанавливает local description; финальный SDP отдаётся по завершению ICE. */
+    private fun setLocalObserver() = object : SdpObserver {
         override fun onCreateSuccess(desc: SessionDescription) {
             pc?.setLocalDescription(object : SdpObserver {
                 override fun onCreateSuccess(p0: SessionDescription?) {}
@@ -168,21 +192,9 @@ class WebRtcClient(
                 override fun onCreateFailure(p0: String?) {}
                 override fun onSetFailure(p0: String?) {}
             }, desc)
-            onSdp(desc)
         }
         override fun onSetSuccess() {}
         override fun onCreateFailure(p0: String?) {}
         override fun onSetFailure(p0: String?) {}
-    }
-
-    companion object {
-        private const val SEP = "~|~"
-        fun encodeIce(c: IceCandidate): String =
-            "${c.sdpMid}$SEP${c.sdpMLineIndex}$SEP${c.sdp}"
-        fun decodeIce(str: String): IceCandidate? {
-            val parts = str.split(SEP)
-            if (parts.size < 3) return null
-            return IceCandidate(parts[0], parts[1].toIntOrNull() ?: 0, parts[2])
-        }
     }
 }

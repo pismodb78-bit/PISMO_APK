@@ -47,7 +47,6 @@ class CallActivity : AppCompatActivity() {
 
     private var remoteReady = false
     private var answeredApplied = false
-    private var lastIceId = 0
     private var micOn = true
     private var videoOn = true
     private var ended = false
@@ -104,11 +103,6 @@ class CallActivity : AppCompatActivity() {
         client = WebRtcClient(
             context = applicationContext,
             eglBase = eglBase,
-            onLocalIce = { cand ->
-                if (sessionId > 0) lifecycleScope.launch {
-                    runCatching { Repository.addIce(sessionId, myId, WebRtcClient.encodeIce(cand)) }
-                }
-            },
             onRemoteVideo = { track: VideoTrack ->
                 runOnUiThread {
                     b.remoteView.visibility = View.VISIBLE
@@ -133,9 +127,10 @@ class CallActivity : AppCompatActivity() {
             try {
                 sessionId = Repository.startCall(myId, peerId, -1, withVideo)
                 if (sessionId <= 0) { endCall("Не удалось начать звонок"); return@launch }
-                client?.createOffer { sdp ->
+                // Собираем ICE и записываем полный offer в caller_sdp (как ПК).
+                client?.createOffer { fullSdp ->
                     lifecycleScope.launch {
-                        runCatching { Repository.setSdp(sessionId, true, sdp.description) }
+                        runCatching { Repository.setCallerSdp(sessionId, fullSdp) }
                     }
                 }
                 startSignaling(caller = true)
@@ -157,14 +152,20 @@ class CallActivity : AppCompatActivity() {
         b.tvStatus.text = "Соединение…"
         lifecycleScope.launch {
             try {
-                Repository.setCallStatus(sessionId, "active")
-                val offer = Repository.getSdp(sessionId, true)
-                if (offer.isNullOrBlank()) { endCall("Нет данных звонка"); return@launch }
+                // Звонящий пишет caller_sdp после сбора ICE — ждём его до ~12 сек.
+                var offer = Repository.getCallerSdp(sessionId)
+                var waited = 0
+                while (offer.isNullOrBlank() && waited < 12000 && !ended) {
+                    delay(500); waited += 500
+                    offer = Repository.getCallerSdp(sessionId)
+                }
+                if (offer.isNullOrBlank()) { endCall("Не получены данные звонка"); return@launch }
                 client?.setRemoteDescription(SessionDescription.Type.OFFER, offer)
                 remoteReady = true
-                client?.createAnswer { sdp ->
+                // Собираем ICE и записываем полный answer в callee_sdp + status=active.
+                client?.createAnswer { fullSdp ->
                     lifecycleScope.launch {
-                        runCatching { Repository.setSdp(sessionId, false, sdp.description) }
+                        runCatching { Repository.setCalleeSdp(sessionId, fullSdp) }
                     }
                 }
                 startSignaling(caller = false)
@@ -203,23 +204,14 @@ class CallActivity : AppCompatActivity() {
                     break
                 }
 
-                // звонящий: получаем answer
+                // звонящий: ждём answer от принимающего (callee_sdp)
                 if (caller && !answeredApplied) {
-                    val answer = Repository.getSdp(sessionId, false)
+                    val answer = Repository.getCalleeSdp(sessionId)
                     if (!answer.isNullOrBlank()) {
                         client?.setRemoteDescription(SessionDescription.Type.ANSWER, answer)
                         remoteReady = true
                         answeredApplied = true
                         b.tvStatus.text = "Соединение…"
-                    }
-                }
-
-                // применяем ICE собеседника (после установки remote description)
-                if (remoteReady) {
-                    val ice = Repository.getIce(sessionId, myId, lastIceId)
-                    for ((id, cand) in ice) {
-                        WebRtcClient.decodeIce(cand)?.let { client?.addRemoteIce(it) }
-                        lastIceId = id
                     }
                 }
                 delay(1000)
