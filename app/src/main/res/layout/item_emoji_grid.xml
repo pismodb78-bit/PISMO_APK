@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Одна ячейка сетки эмодзи — см. util/EmojiPicker.kt. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tvEmoji"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:background="@drawable/context_menu_item_bg"
+    android:gravity="center"
+    android:text="🙂"
+    android:textSize="24sp" />

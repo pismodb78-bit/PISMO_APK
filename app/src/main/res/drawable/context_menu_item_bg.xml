@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подсветка при нажатии на пункт всплывающего меню — как ripple на
+     пунктах меню Windows 11 (лёгкая подсветка при наведении/нажатии). -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/bg_input">
+    <item android:drawable="@android:color/transparent" />
+</ripple>

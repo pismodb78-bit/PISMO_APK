@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Discord-style индикатор присутствия: "в сети" (зелёный), см.
+     PISMO_MESSENDGER/PISMO/MainForm_Presence.cs DrawPresenceDot/PresenceOnline. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/green" />
+    <stroke android:width="2dp" android:color="@color/bg_dark" />
+</shape>

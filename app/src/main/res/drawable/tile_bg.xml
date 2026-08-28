@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Фон плитки участника в сетке голосового канала (Discord-style "grid view") —
+     см. CallActivity: ensureTile()/participantGrid. Тёмный скруглённый прямоугольник,
+     на котором либо аватар (камера выключена), либо видео (камера/демонстрация экрана). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/bg_chat" />
+    <corners android:radius="8dp" />
+</shape>

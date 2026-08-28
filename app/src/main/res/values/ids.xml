@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- id-теги для util/ContextMenu.kt — хранят координаты последнего касания
+     на View, чтобы всплывающее меню появлялось РЯДОМ С МЕСТОМ НАЖАТИЯ (как
+     Windows ПКМ-меню на рабочем столе), а не по центру экрана. -->
+<resources>
+    <item name="tag_touch_x" type="id" />
+    <item name="tag_touch_y" type="id" />
+</resources>

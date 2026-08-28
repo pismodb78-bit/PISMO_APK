@@ -1,0 +1,37 @@
+[
+{
+  "directory": "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+  "command": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=armv7-none-linux-androideabi24 --sysroot=/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dpismo_rnnoise_EXPORTS -I/home/user/PISMO_APK/app/src/main/cpp/rnnoise -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -O3 -fno-limit-debug-info  -fPIC -std=gnu99 -o CMakeFiles/pismo_rnnoise.dir/rnnoise_jni.c.o -c /home/user/PISMO_APK/app/src/main/cpp/rnnoise_jni.c",
+  "file": "/home/user/PISMO_APK/app/src/main/cpp/rnnoise_jni.c"
+},
+{
+  "directory": "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+  "command": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=armv7-none-linux-androideabi24 --sysroot=/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dpismo_rnnoise_EXPORTS -I/home/user/PISMO_APK/app/src/main/cpp/rnnoise -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -O3 -fno-limit-debug-info  -fPIC -std=gnu99 -o CMakeFiles/pismo_rnnoise.dir/rnnoise/denoise.c.o -c /home/user/PISMO_APK/app/src/main/cpp/rnnoise/denoise.c",
+  "file": "/home/user/PISMO_APK/app/src/main/cpp/rnnoise/denoise.c"
+},
+{
+  "directory": "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+  "command": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=armv7-none-linux-androideabi24 --sysroot=/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dpismo_rnnoise_EXPORTS -I/home/user/PISMO_APK/app/src/main/cpp/rnnoise -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -O3 -fno-limit-debug-info  -fPIC -std=gnu99 -o CMakeFiles/pismo_rnnoise.dir/rnnoise/kiss_fft.c.o -c /home/user/PISMO_APK/app/src/main/cpp/rnnoise/kiss_fft.c",
+  "file": "/home/user/PISMO_APK/app/src/main/cpp/rnnoise/kiss_fft.c"
+},
+{
+  "directory": "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+  "command": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=armv7-none-linux-androideabi24 --sysroot=/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dpismo_rnnoise_EXPORTS -I/home/user/PISMO_APK/app/src/main/cpp/rnnoise -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -O3 -fno-limit-debug-info  -fPIC -std=gnu99 -o CMakeFiles/pismo_rnnoise.dir/rnnoise/pitch.c.o -c /home/user/PISMO_APK/app/src/main/cpp/rnnoise/pitch.c",
+  "file": "/home/user/PISMO_APK/app/src/main/cpp/rnnoise/pitch.c"
+},
+{
+  "directory": "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+  "command": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=armv7-none-linux-androideabi24 --sysroot=/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dpismo_rnnoise_EXPORTS -I/home/user/PISMO_APK/app/src/main/cpp/rnnoise -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -O3 -fno-limit-debug-info  -fPIC -std=gnu99 -o CMakeFiles/pismo_rnnoise.dir/rnnoise/celt_lpc.c.o -c /home/user/PISMO_APK/app/src/main/cpp/rnnoise/celt_lpc.c",
+  "file": "/home/user/PISMO_APK/app/src/main/cpp/rnnoise/celt_lpc.c"
+},
+{
+  "directory": "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+  "command": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=armv7-none-linux-androideabi24 --sysroot=/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dpismo_rnnoise_EXPORTS -I/home/user/PISMO_APK/app/src/main/cpp/rnnoise -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -O3 -fno-limit-debug-info  -fPIC -std=gnu99 -o CMakeFiles/pismo_rnnoise.dir/rnnoise/rnn.c.o -c /home/user/PISMO_APK/app/src/main/cpp/rnnoise/rnn.c",
+  "file": "/home/user/PISMO_APK/app/src/main/cpp/rnnoise/rnn.c"
+},
+{
+  "directory": "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+  "command": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=armv7-none-linux-androideabi24 --sysroot=/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dpismo_rnnoise_EXPORTS -I/home/user/PISMO_APK/app/src/main/cpp/rnnoise -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -O3 -fno-limit-debug-info  -fPIC -std=gnu99 -o CMakeFiles/pismo_rnnoise.dir/rnnoise/rnn_data.c.o -c /home/user/PISMO_APK/app/src/main/cpp/rnnoise/rnn_data.c",
+  "file": "/home/user/PISMO_APK/app/src/main/cpp/rnnoise/rnn_data.c"
+}
+]

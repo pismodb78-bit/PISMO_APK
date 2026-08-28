@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Круглая тёмно-серая кнопка ▶/⏸ голосового сообщения — пользователь явно
+     просил "желательно чёрного или серого цвета фон этих кнопок" (см.
+     item_message.xml voicePlayBtn / MessageAdapter). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#3A3D42" />
+</shape>

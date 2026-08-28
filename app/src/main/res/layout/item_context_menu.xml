@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Один пункт компактного всплывающего меню (см. util/ContextMenu.kt) —
+     как строка в Windows context menu: слева необязательная иконка,
+     справа текст. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/context_menu_item_bg"
+    android:gravity="center_vertical"
+    android:minWidth="180dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="11dp">
+
+    <TextView
+        android:id="@+id/tvMenuItemText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="Пункт меню"
+        android:textColor="@color/text_primary"
+        android:textSize="14sp" />
+</LinearLayout>

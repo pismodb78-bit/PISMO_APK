@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Диалог выбора эмодзи — ОБЩИЙ для реакции на сообщение и для иконки
+    сервера. ПЕРЕДЕЛАН ПОВТОРНО: изначально здесь стоял официальный виджет
+    Google androidx.emoji2.emojipicker.EmojiPickerView, но он докачивает
+    сам список эмодзи/шрифт через Google Play Services по сети — на
+    реальном устройстве пользователя эта докачка не сработала ("эмодзи не
+    загружаются"). Теперь — собственная сетка Unicode-эмодзи из
+    util/EmojiPicker.kt: символы рисуются ОБЫЧНЫМ TextView, эмодзи-глиф
+    берёт из системного шрифта самого телефона (та же технология, что и
+    для любого текста с эмодзи в приложении — Repository/сообщения и т.п.),
+    поэтому ничего докачивать не нужно и работает офлайн.
+
+    Категории — горизонтальная полоса вкладок сверху (как в системной
+    эмодзи-клавиатуре), под ней прокручиваемая сетка эмодзи выбранной
+    категории. БЕЗ текстового поля поиска/ввода — пользователь прямо
+    потребовал его убрать ("убрать поиск эмодзи так как он ставит текст а
+    мне это не нужно").
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/emojiCategoryTabs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="4dp" />
+    </HorizontalScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/bg_input" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/emojiGrid"
+        android:layout_width="match_parent"
+        android:layout_height="360dp"
+        android:clipToPadding="false"
+        android:paddingVertical="6dp" />
+</LinearLayout>

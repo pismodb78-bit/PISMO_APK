@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "64342592619",
+    "project_id": "pismo-p1sm0",
+    "storage_bucket": "pismo-p1sm0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:64342592619:android:31d40bcc6771ae435c752e",
+        "android_client_info": {
+          "package_name": "com.pismo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAgDBwRMP3b_shF5iLINXNdCqAuTVMxTjQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:64342592619:android:0308440d24cb50ce5c752e",
+        "android_client_info": {
+          "package_name": "com.pismo.messenger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAgDBwRMP3b_shF5iLINXNdCqAuTVMxTjQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

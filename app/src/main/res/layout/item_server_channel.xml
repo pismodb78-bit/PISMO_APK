@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/rowChannel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?android:attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
+
+        <TextView
+            android:id="@+id/tvChannelIcon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:gravity="center"
+            android:text="#"
+            android:textColor="@color/text_muted"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:visibility="visible" />
+
+        <!-- Иконка "🔊" для голосового канала заменена на векторную (редизайн
+             без эмодзи-иконок) — показывается вместо tvChannelIcon, когда
+             канал голосовой (см. ChannelAdapter.onBindViewHolder). -->
+        <ImageView
+            android:id="@+id/ivVoiceChannelIcon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:padding="4dp"
+            android:src="@drawable/ic_volume"
+            android:visibility="gone"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/tvChannelName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="канал"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <!-- Бейдж упоминаний "@логин"/"@роль" — ПЕРЕНЕСЕНО из testapk
+             (ServerMentions, миграция 15). Раньше эта цифра "не работала
+             НИКОГДА" — считалась LIKE-поиском по зашифрованному тексту
+             (см. подробный комментарий в ServerMentions.kt). -->
+        <TextView
+            android:id="@+id/tvMentionBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/badge_bg"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:paddingHorizontal="5dp"
+            android:paddingVertical="1dp"
+            android:text="1"
+            android:textColor="@color/white"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Чат голосового канала — ПОЛЬЗОВАТЕЛЬ: "чатов которые находятся в
+             ГОЛОСОВЫХ каналах тоесть есть 3 чата" (ЛС/группы, текстовый
+             канал сервера, чат ПОД голосовым каналом — как в Discord).
+             РАНЬШЕ у голосового канала не было ВООБЩЕ никакого текстового
+             общения — единственный способ "написать" в голосовом канале
+             отсутствовал. Открывает тот же ServerChannelActivity, что и
+             обычный текстовый канал — server_messages различаются только
+             channel_id, тип канала (voice/text) для самого чата не важен. -->
+        <ImageView
+            android:id="@+id/btnVoiceChat"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
+            android:padding="8dp"
+            android:src="@drawable/ic_hash"
+            android:visibility="gone"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/btnJoinVoice"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/btn_blurple"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
+            android:text="Войти"
+            android:textColor="@color/white"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- список "в эфире" под голосовым каналом -->
+    <LinearLayout
+        android:id="@+id/voiceMembers"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="46dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone" />
+</LinearLayout>

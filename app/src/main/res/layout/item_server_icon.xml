@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- РЕДИЗАЙН: раньше это была ГОРИЗОНТАЛЬНАЯ ячейка в верхнем рейле
+     (match_parent по высоте, wrap_content по ширине). Теперь рейл серверов —
+     ВЕРТИКАЛЬНАЯ колонка слева (см. activity_main.xml), поэтому ячейка
+     развёрнута на 90° по смыслу: match_parent по ширине, wrap_content по
+     высоте. Добавлен индикатор "выбран" слева от иконки, аналогичный
+     индикатору вкладки ЛС в activity_main.xml (homeIndicator). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="64dp">
+
+    <TextView
+        android:id="@+id/tvServerIcon"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center"
+        android:background="@drawable/avatar_bg"
+        android:gravity="center"
+        android:text="S"
+        android:textColor="@color/white"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <View
+        android:id="@+id/serverSelectedIndicator"
+        android:layout_width="4dp"
+        android:layout_height="28dp"
+        android:layout_gravity="center_vertical|start"
+        android:background="@color/text_primary"
+        android:visibility="invisible" />
+</FrameLayout>

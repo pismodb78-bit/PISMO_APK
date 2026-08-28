@@ -1,0 +1,38 @@
+{
+  "buildFiles": [
+    "/home/user/PISMO_APK/app/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/home/user/.cache/android-sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/home/user/.cache/android-sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/home/user/PISMO_APK/app/.cxx/Debug/3o342o5t/armeabi-v7a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "pismo_rnnoise::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "armeabi-v7a",
+      "artifactName": "pismo_rnnoise",
+      "output": "/home/user/PISMO_APK/app/build/intermediates/cxx/Debug/3o342o5t/obj/armeabi-v7a/libpismo_rnnoise.so",
+      "runtimeFiles": []
+    }
+  },
+  "toolchains": {
+    "toolchain": {
+      "cCompilerExecutable": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang.lld",
+      "cppCompilerExecutable": "/home/user/.cache/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++.lld"
+    }
+  },
+  "cFileExtensions": [
+    "c"
+  ],
+  "cppFileExtensions": []
+}

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Одна плитка в Discord-style сетке звонка (см. CallActivity.refreshGrid).
+    Участник может занимать ДВЕ отдельные плитки одновременно: одну для
+    камеры/аватара и ОТДЕЛЬНУЮ для демонстрации экрана — так можно видеть и
+    то, и другое сразу, а не только последнее подписанное видео (это и была
+    жалоба "если другой человек включит и трансляцию и видео, я не смогу
+    увидеть и то и другое").
+
+    Видео внутри плитки рендерится с SCALE_ASPECT_FIT (выставляется
+    программно в CallActivity.configureVideoTile — в XML тип livekit.org.
+    webrtc.RendererCommon.ScalingType не проставить), поэтому картинка не
+    растягивается — вертикальное видео с камеры остаётся вертикальным,
+    горизонтальная демонстрация экрана остаётся горизонтальной, в отличие
+    от старой версии, где один и тот же remoteView просто растягивался на
+    весь экран независимо от реальных пропорций трека.
+
+    БАГ "плитки в звонке не показывают видео" (жалоба пользователя):
+    РАНЬШЕ здесь стоял io.livekit.android.renderer.SurfaceViewRenderer —
+    он наследуется от системного android.view.SurfaceView, у которого ПОД
+    КАПОТОМ есть СОБСТВЕННОЕ системное окно (Surface), физически "прорезанное
+    дыркой" в обычной иерархии View. SurfaceView плохо переносит частое
+    удаление/повторное добавление в дерево (removeView/addView) — а именно
+    так и работал старый refreshGrid(): полностью пересобирал ВСЮ сетку
+    (b.callGrid.removeAllViews() + заново addView всех плиток) каждые 2
+    секунды (см. startGridRefreshLoop) И на каждое событие комнаты. Каждая
+    такая пересборка заново переносила SurfaceView между родителями, из-за
+    чего система нередко не успевала пересоздать его Surface вовремя — плитка
+    оставалась чёрной/пустой (просто буква-аватар, если она есть, либо совсем
+    пусто). Заменено на io.livekit.android.renderer.TextureViewRenderer —
+    это обычная TextureView, часть стандартной иерархии View БЕЗ отдельного
+    системного окна, официально рекомендуемая LiveKit именно для сценариев
+    со списками/сетками участников (см. sample-app/ParticipantItem.kt в
+    официальном репозитории LiveKit — там используется TextureViewRenderer
+    в RecyclerView с точно такой же частой пересборкой элементов).
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tileRoot"
+    android:layout_width="0dp"
+    android:layout_height="0dp"
+    android:layout_margin="4dp"
+    android:background="@drawable/tile_bg">
+
+    <io.livekit.android.renderer.TextureViewRenderer
+        android:id="@+id/tileVideo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tileAvatar"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center"
+        android:background="@drawable/avatar_bg"
+        android:gravity="center"
+        android:text="A"
+        android:textColor="@color/white"
+        android:textSize="26sp"
+        android:textStyle="bold" />
+
+    <!-- рамка "сейчас говорит" — поверх всего, но не перехватывает клики -->
+    <View
+        android:id="@+id/tileSpeakingBorder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/tile_speaking_border"
+        android:visibility="invisible" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="6dp"
+        android:background="#99000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="3dp">
+
+        <ImageView
+            android:id="@+id/tileMicIcon"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginEnd="4dp"
+            android:src="@drawable/ic_mic_off"
+            android:visibility="gone"
+            android:contentDescription="@null" />
+
+        <ImageView
+            android:id="@+id/tileScreenIcon"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginEnd="4dp"
+            android:src="@drawable/ic_screen_share"
+            android:visibility="gone"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/tileName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="140dp"
+            android:text="Имя"
+            android:textColor="@color/white"
+            android:textSize="12sp" />
+    </LinearLayout>
+</FrameLayout>

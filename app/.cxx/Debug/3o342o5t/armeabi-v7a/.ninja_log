@@ -1,0 +1,9 @@
+# ninja log v5
+0	55	1787682385920397846	CMakeFiles/pismo_rnnoise.dir/rnnoise_jni.c.o	a7204ce13f09f136
+2	213	1787682386080397846	CMakeFiles/pismo_rnnoise.dir/rnnoise/kiss_fft.c.o	69dba53cd07c22d5
+55	225	1787682386084397846	CMakeFiles/pismo_rnnoise.dir/rnnoise/pitch.c.o	369a81724bc81ff1
+213	331	1787682386188397846	CMakeFiles/pismo_rnnoise.dir/rnnoise/celt_lpc.c.o	ca2977b8ea4b26f9
+1	340	1787682386204397846	CMakeFiles/pismo_rnnoise.dir/rnnoise/denoise.c.o	31233566b70f88b3
+225	392	1787682386260397846	CMakeFiles/pismo_rnnoise.dir/rnnoise/rnn.c.o	d21325792e582483
+332	454	1787682386320397846	CMakeFiles/pismo_rnnoise.dir/rnnoise/rnn_data.c.o	5e0929c8d334a01e
+454	483	1787682386348397846	/home/user/PISMO_APK/app/build/intermediates/cxx/Debug/3o342o5t/obj/armeabi-v7a/libpismo_rnnoise.so	98bcc332b3a2126c
