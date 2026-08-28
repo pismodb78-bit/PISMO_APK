@@ -93,6 +93,19 @@
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_muted" />
 
+        <!-- Приватность личных сообщений — ПЕРЕНЕСЕНО из testapk
+             (user_prefs.dm_privacy). Раньше на Android нельзя было
+             ограничить входящие ЛС только от друзей вообще. Только для
+             своего профиля (isSelf), как и остальные настройки на этом экране. -->
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swDmFriendsOnly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:text="Личные сообщения только от друзей"
+            android:textColor="@color/text_primary"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/btnSave"
             android:layout_width="match_parent"

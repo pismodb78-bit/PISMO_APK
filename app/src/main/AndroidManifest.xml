@@ -6,6 +6,37 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- LiveKit (audioswitch) переключается между наушниками/Bluetooth-гарнитурой во время звонка. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Демонстрация экрана в звонках/голосовых каналах серверов (LiveKit
+         SCREEN_SHARE-трек через MediaProjection). На Android 10+ захват экрана
+         обязан идти через foreground-сервис с типом mediaProjection — сам
+         сервис уже объявлен в манифесте библиотеки livekit-android
+         (io.livekit.android.room.track.screencapture.ScreenCaptureService) и
+         подмешивается сюда автоматически при сборке (manifest merge); здесь
+         нужно только объявить разрешения — без них Android 14 роняет попытку
+         запустить сервис с SecurityException ("requires FOREGROUND_SERVICE_
+         MEDIA_PROJECTION"). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Отдельный foreground-сервис (CallForegroundService) держит звонок
+         "живым" (микрофон + камера), пока приложение свёрнуто — например,
+         во время демонстрации экрана пользователь уходит на рабочий стол.
+         Без этих типов/разрешений Android 11+ отбирает доступ к RECORD_AUDIO
+         у процесса, ушедшего в фон, и собеседника переставало быть слышно
+         сразу после сворачивания. См. CallForegroundService.kt. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Всегда на связи" (см. net/PresenceForegroundService.kt) — держит
+         WS-соединение живым, пока пользователь залогинен, и показывает
+         уведомления о новых сообщениях/звонках даже когда приложение
+         свёрнуто — аналог трей-иконки NotifyIcon на десктопе, без Firebase.
+         remoteMessaging — тип, который Android 14 специально ввёл именно
+         для приложений с долгоживущим messaging-соединением. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -37,10 +68,44 @@
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.CircleRecordActivity" android:exported="false" />
         <activity android:name=".ui.ProfileActivity" android:exported="false" />
+        <activity android:name=".ui.ServerChannelActivity" android:exported="false" />
+        <activity android:name=".ui.ServerMembersActivity" android:exported="false" />
+        <!-- Управление ролями сервера — ПЕРЕНЕСЕНО из testapk, см. ServerRolesActivity.kt -->
+        <activity android:name=".ui.ServerRolesActivity" android:exported="false" />
+        <activity android:name=".ui.PeopleSearchActivity" android:exported="false" />
         <activity
             android:name=".ui.CallActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+
+        <!-- См. AndroidManifest FOREGROUND_SERVICE_MICROPHONE/CAMERA — держит
+             звонок активным (звук+видео), пока приложение свёрнуто. -->
+        <service
+            android:name=".call.CallForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
+
+        <!-- "Всегда на связи" — см. net/PresenceForegroundService.kt. Держит
+             WS живым и показывает уведомления без Firebase, пока пользователь
+             не вышел из аккаунта явно (или пока систему/MIUI battery-saver
+             не выгрузит процесс принудительно — см. подробный комментарий
+             в самом классе про честные ограничения этого подхода). -->
+        <service
+            android:name=".net.PresenceForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging|dataSync" />
+
+        <!-- Push-уведомления (FCM) — см. push/PismoFirebaseMessagingService.kt.
+             intent-filter обязателен, иначе система не находит, куда доставлять
+             сообщения от Firebase (это НЕ обычный сервис, который запускается
+             вручную из кода — система сама биндится к нему при получении push). -->
+        <service
+            android:name=".push.PismoFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

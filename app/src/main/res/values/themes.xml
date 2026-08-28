@@ -8,4 +8,20 @@
         <item name="android:statusBarColor" tools:targetApi="l">@color/bg_darkest</item>
         <item name="android:navigationBarColor">@color/bg_darkest</item>
     </style>
+
+    <!-- Заголовок раздела на экране "Настройки" — РЕДИЗАЙН (см.
+         activity_settings.xml): раньше настройки состояли из одного
+         сплошного списка полей подключения к БД без какой-либо структуры,
+         пользователь пожаловался "настройки очень скучные". Разделы
+         (Звонки/Уведомления/Хранилище/Подключение) визуально отделены
+         этим заголовком + верхним отступом. -->
+    <style name="SettingsSectionTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:textColor">@color/blurple</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
 </resources>

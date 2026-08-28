@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- См. bubble_mine.xml — тот же редизайн, скругления 16dp/4dp → 12dp/3dp. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/bg_bubble_other" />
-    <corners android:topLeftRadius="16dp" android:topRightRadius="16dp"
-        android:bottomLeftRadius="4dp" android:bottomRightRadius="16dp" />
+    <corners android:topLeftRadius="12dp" android:topRightRadius="12dp"
+        android:bottomLeftRadius="3dp" android:bottomRightRadius="12dp" />
 </shape>

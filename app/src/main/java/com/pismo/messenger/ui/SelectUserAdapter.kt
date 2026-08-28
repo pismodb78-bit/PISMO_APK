@@ -5,7 +5,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.pismo.messenger.data.User
 import com.pismo.messenger.databinding.ItemSelectUserBinding
-import com.pismo.messenger.util.Avatars
+import com.pismo.messenger.util.AvatarLoader
 
 /** Список пользователей с галочками (создание группы / добавление участников). */
 class SelectUserAdapter(
@@ -27,7 +27,7 @@ class SelectUserAdapter(
         val u = users[position]
         val b = holder.b
         b.tvName.text = u.displayName
-        Avatars.apply(b.tvAvatar, u.displayName, u.id)
+        AvatarLoader.applyWithPhoto(b.tvAvatar, u.displayName, u.id)
         b.chk.isChecked = selected.contains(u.id)
         b.root.setOnClickListener {
             if (selected.contains(u.id)) selected.remove(u.id) else selected.add(u.id)

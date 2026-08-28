@@ -4,6 +4,7 @@ package com.pismo.messenger.data
 object Session {
     var userId: Int = 0
     var userName: String = ""
+    var userLogin: String = ""
     var role: String = ""   // "admin" | "teacher"
 
     // Режим «войти за пользователя» (только admin)
@@ -30,6 +31,7 @@ object Session {
     fun clear() {
         userId = 0
         userName = ""
+        userLogin = ""
         role = ""
         stopImpersonating()
     }

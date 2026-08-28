@@ -1,143 +1,208 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    ЕДИНАЯ Discord-style сетка плиток — используется ВСЕГДА (и звонок 1-к-1,
+    и групповой, и голосовой канал сервера), см. CallActivity.refreshGrid().
+
+    ВАЖНОЕ ИЗМЕНЕНИЕ (2-й заход): раньше кнопки управления (activeControls/
+    incomingControls) были ПОЛОЖЕНЫ ПОВЕРХ сетки плиток через
+    layout_gravity="bottom" в FrameLayout — из-за этого нижний ряд плиток
+    оказывался ЗАКРЫТ кнопками, и было не видно, кто там сидит ("кнопки
+    внизу уходят за экран и плитки находятся за ними"). Теперь кнопки —
+    обычный элемент вертикального LinearLayout ПОСЛЕ сетки, а не оверлей:
+    сетка сама уменьшается (layout_weight=1 у неё, а не у контейнера кнопок),
+    освобождая снизу ровно столько места, сколько нужно панели кнопок, без
+    перекрытия. Кнопки также уменьшены и сближены (48dp вместо 60dp,
+    компактные margin).
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_darkest">
 
-    <org.webrtc.SurfaceViewRenderer
-        android:id="@+id/remoteView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone" />
-
-    <org.webrtc.SurfaceViewRenderer
-        android:id="@+id/localView"
-        android:layout_width="110dp"
-        android:layout_height="160dp"
-        android:layout_gravity="top|end"
-        android:layout_margin="16dp"
-        android:visibility="gone" />
-
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:layout_marginTop="60dp"
-        android:gravity="center_horizontal"
+        android:layout_height="match_parent"
         android:orientation="vertical">
 
         <TextView
-            android:id="@+id/tvAvatar"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:background="@drawable/avatar_bg"
-            android:gravity="center"
-            android:text="A"
-            android:textColor="@color/white"
-            android:textSize="40sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Имя"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/tvStatus"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
             android:text="Вызов…"
             android:textColor="@color/text_secondary"
-            android:textSize="16sp" />
+            android:textSize="13sp" />
+
+        <!-- Сетка сама делит доступную высоту поровну между рядами/плитками
+             (как в Discord). Демонстрация экрана всегда занимает ОТДЕЛЬНЫЙ
+             широкий ряд НА ВСЮ ШИРИНУ (не половину, как обычная плитка
+             камеры) — раньше горизонтальное видео демонстрации сжималось в
+             квадратную половину строки и выглядело обрезанным; теперь для
+             неё явно строится широкий прямоугольный ряд, куда 16:9-видео
+             вписывается почти без чёрных полос. См. CallActivity.refreshGrid(). -->
+        <LinearLayout
+            android:id="@+id/callGrid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:padding="4dp" />
+
+        <!-- кнопки активного звонка — ТЕПЕРЬ В ПОТОКЕ, а не поверх сетки -->
+        <LinearLayout
+            android:id="@+id/activeControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="10dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/btnMute"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="5dp"
+                android:background="@drawable/avatar_bg"
+                android:padding="13dp"
+                android:src="@drawable/ic_mic"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnToggleVideo"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="5dp"
+                android:background="@drawable/avatar_bg"
+                android:padding="13dp"
+                android:src="@drawable/ic_camera"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnSwitchCam"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="5dp"
+                android:background="@drawable/avatar_bg"
+                android:padding="13dp"
+                android:src="@drawable/ic_camera_switch"
+                android:contentDescription="@null" />
+
+            <!-- Демонстрация экрана — доступна и в звонке 1-к-1, и в групповом,
+                 и в голосовом канале сервера. -->
+            <ImageView
+                android:id="@+id/btnScreenShare"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="5dp"
+                android:background="@drawable/avatar_bg"
+                android:padding="13dp"
+                android:src="@drawable/ic_screen_share"
+                android:contentDescription="@null" />
+
+            <!-- Настройки звонка (выбор устройства звука, шумодав) — раньше
+                 такой кнопки не было вовсе, пользователь не мог ни выбрать,
+                 через какой динамик/микрофон говорить (встроенный/Bluetooth/
+                 проводная гарнитура), ни настроить шумоподавление. -->
+            <ImageView
+                android:id="@+id/btnCallSettings"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="5dp"
+                android:background="@drawable/avatar_bg"
+                android:padding="13dp"
+                android:src="@drawable/ic_settings"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnHangup"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="5dp"
+                android:background="@drawable/badge_bg"
+                android:padding="13dp"
+                android:src="@drawable/ic_call_end"
+                android:contentDescription="@null" />
+        </LinearLayout>
+
+        <!-- кнопки входящего звонка — тоже в потоке -->
+        <LinearLayout
+            android:id="@+id/incomingControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="16dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/btnAccept"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="20dp"
+                android:background="@drawable/call_accept_bg"
+                android:padding="18dp"
+                android:src="@drawable/ic_call"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnReject"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="20dp"
+                android:background="@drawable/badge_bg"
+                android:padding="18dp"
+                android:src="@drawable/ic_call_end"
+                android:contentDescription="@null" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- кнопки активного звонка -->
-    <LinearLayout
-        android:id="@+id/activeControls"
+    <!-- Полноэкранный просмотр одной плитки по клику (см. CallActivity.
+         openFullscreen/closeFullscreen) — раньше плитки не реагировали на
+         клик вовсе ("плитки не кликабельны, я должен нажать и она откроется
+         на полный экран"). Один и тот же видеотрек можно рендерить сразу в
+         НЕСКОЛЬКО SurfaceViewRenderer одновременно (addRenderer добавляет в
+         список, не заменяет) — поэтому маленькая плитка в сетке продолжает
+         показывать то же видео, пока открыт полноэкранный просмотр. -->
+    <FrameLayout
+        android:id="@+id/fullscreenContainer"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginBottom="48dp"
-        android:gravity="center"
-        android:orientation="horizontal"
+        android:layout_height="match_parent"
+        android:background="#EE000000"
         android:visibility="gone">
 
-        <TextView
-            android:id="@+id/btnMute"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_marginHorizontal="12dp"
-            android:background="@drawable/avatar_bg"
-            android:gravity="center"
-            android:text="🎤"
-            android:textSize="24sp" />
+        <!-- TextureViewRenderer, а не SurfaceViewRenderer — см. подробный
+             комментарий в item_call_tile.xml про баг "плитки не показывают
+             видео" (SurfaceView плохо переносит переприкрепление к разным
+             родителям, что и происходило при частых пересборках сетки). -->
+        <io.livekit.android.renderer.TextureViewRenderer
+            android:id="@+id/fullscreenVideo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <TextView
-            android:id="@+id/btnToggleVideo"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_marginHorizontal="12dp"
-            android:background="@drawable/avatar_bg"
-            android:gravity="center"
-            android:text="📹"
-            android:textSize="24sp" />
+            android:id="@+id/tvFullscreenName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="14dp"
+            android:background="#99000000"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:text=""
+            android:textColor="@color/white"
+            android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/btnSwitchCam"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_marginHorizontal="12dp"
-            android:background="@drawable/avatar_bg"
-            android:gravity="center"
-            android:text="🔄"
-            android:textSize="24sp" />
-
-        <TextView
-            android:id="@+id/btnHangup"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_marginHorizontal="12dp"
+        <ImageView
+            android:id="@+id/btnCloseFullscreen"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="14dp"
             android:background="@drawable/badge_bg"
-            android:gravity="center"
-            android:text="📵"
-            android:textSize="24sp" />
-    </LinearLayout>
-
-    <!-- кнопки входящего звонка -->
-    <LinearLayout
-        android:id="@+id/incomingControls"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginBottom="48dp"
-        android:gravity="center"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/btnAccept"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:layout_marginHorizontal="24dp"
-            android:background="@drawable/call_accept_bg"
-            android:gravity="center"
-            android:text="📞"
-            android:textSize="28sp" />
-
-        <TextView
-            android:id="@+id/btnReject"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:layout_marginHorizontal="24dp"
-            android:background="@drawable/badge_bg"
-            android:gravity="center"
-            android:text="📵"
-            android:textSize="28sp" />
-    </LinearLayout>
+            android:padding="9dp"
+            android:src="@drawable/ic_close"
+            android:contentDescription="@null" />
+    </FrameLayout>
 </FrameLayout>

@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // LiveKit Android SDK зависит от нескольких пакетов, которые публикуются через JitPack.
+        maven(url = "https://jitpack.io")
     }
 }
 

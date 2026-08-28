@@ -1,17 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Discord-стиль (как в WinForms-клиенте) -->
-    <color name="bg_darkest">#FF202225</color>
-    <color name="bg_dark">#FF2F3136</color>
-    <color name="bg_chat">#FF36393F</color>
-    <color name="bg_input">#FF40444B</color>
-    <color name="bg_bubble_other">#FF40444B</color>
-    <color name="blurple">#FF5865F2</color>
-    <color name="blurple_dark">#FF4752C4</color>
-    <color name="green">#FF43B581</color>
-    <color name="red">#FFF04747</color>
-    <color name="text_primary">#FFFFFFFF</color>
-    <color name="text_secondary">#FFB9BBBE</color>
-    <color name="text_muted">#FF72767D</color>
+    <!--
+        РЕДИЗАЙН (по просьбе пользователя "Давай переделаем дизайн" — раньше была
+        прямая Discord-палитра 1-в-1 с ПК: тёмно-серый #2F3136 + фирменный
+        индиго-фиолетовый "blurple" #5865F2). Пользователь явно попросил СВОЙ
+        стиль: "нужен такой тёмный дизайн ближе что то к чёрному но не полностью
+        с нотками серого + остальное либо серое (задний фон чатов или звонков)
+        либо синий-голубой (больше к синему), этот цвет он дополнительный, как
+        у Телеграма голубой фирменный, а у нас синий с чёрным-серым фоном +
+        сглаженные края не сильно".
+
+        Поэтому: базовые фоны почти чёрные (не #2F3136 серый, а #121316 —
+        ощутимо темнее и без сероватого "тумана" старой Discord-палитры),
+        акцент — насыщенный СИНИЙ (не индиго-фиолетовый как Discord blurple,
+        не голубой/бирюзовый как Telegram) — используется только точечно на
+        кнопках/акцентах/статусе "в сети", а не как фон.
+
+        Имена цветов ОСТАВЛЕНЫ такими же (blurple, bg_darkest и т.д.), чтобы не
+        трогать все layout/kt файлы, где они используются по @color/blurple —
+        меняется только ЗНАЧЕНИЕ, что и есть весь смысл редизайна.
+    -->
+    <color name="bg_darkest">#FF121316</color>
+    <color name="bg_dark">#FF1A1B1F</color>
+    <color name="bg_chat">#FF1E1F23</color>
+    <color name="bg_input">#FF26272C</color>
+    <color name="bg_bubble_other">#FF26272C</color>
+    <color name="blurple">#FF2F6FED</color>
+    <color name="blurple_dark">#FF2456BD</color>
+    <color name="green">#FF3BA776</color>
+    <color name="red">#FFE5484D</color>
+    <color name="text_primary">#FFECECEE</color>
+    <color name="text_secondary">#FF9A9CA3</color>
+    <color name="text_muted">#FF6B6D74</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

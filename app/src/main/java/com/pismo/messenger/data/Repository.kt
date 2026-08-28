@@ -17,6 +17,8 @@ import java.sql.Timestamp
  */
 object Repository {
 
+    // Новое соединение на каждый вызов, как и было изначально — см.
+    // подробное объяснение в Db.kt (пул ломал кодировку/чаты на мобильной сети).
     private inline fun <T> useConn(block: (Connection) -> T): T =
         Db.open().use(block)
 
@@ -26,16 +28,56 @@ object Repository {
     // ════════════════════════════════════════════════════════════
     //  Авторизация / аккаунт
     // ════════════════════════════════════════════════════════════
+    /**
+     * Вход. РАНЬШЕ пароль сравнивался прямым текстом (WHERE password=?).
+     * Десктоп-клиент недавно начал хешировать пароли новых/изменённых
+     * аккаунтов в формате `pbkdf2$iterations$salt$hash` (PBKDF2-HMAC-SHA256,
+     * см. PasswordHasher.kt) — часть строк в реальной БД уже в этом формате
+     * (например, "admin"), часть ещё хранится обычным текстом (старые
+     * аккаунты, которые ещё не меняли пароль). Поэтому логика такая:
+     *   1) читаем сохранённое значение password по логину;
+     *   2) если оно начинается с "pbkdf2$" — проверяем через PasswordHasher.verify;
+     *      иначе — сравниваем как раньше, обычным текстом;
+     *   3) если вход успешен ЧЕРЕЗ ТЕКСТОВОЕ сравнение (старый формат) —
+     *      тут же перехешируем пароль и сохраняем в БД в формате pbkdf2,
+     *      чтобы со временем все пароли в базе стали хешированными без
+     *      необходимости просить пользователей менять пароль вручную.
+     */
     suspend fun login(login: String, password: String): User? = io { conn ->
-        conn.prepareStatement(
-            "SELECT id, Name, Surname, login, role FROM users WHERE login=? AND password=?"
+        val row = conn.prepareStatement(
+            "SELECT id, Name, Surname, login, role, password FROM users WHERE login=?"
         ).use { st ->
-            st.setString(1, login); st.setString(2, password)
-            st.executeQuery().use { rs -> if (rs.next()) rs.toUser() else null }
+            st.setString(1, login)
+            st.executeQuery().use { rs -> if (rs.next()) rs.toUser() to rs.getString("password") else null }
+        } ?: return@io null
+
+        val (user, stored) = row
+        if (stored == null) return@io null
+
+        val ok: Boolean
+        val needsRehash: Boolean
+        if (PasswordHasher.isHashed(stored)) {
+            ok = PasswordHasher.verify(password, stored)
+            needsRehash = false
+        } else {
+            ok = stored == password
+            needsRehash = ok // успешный вход старым текстовым паролем — самое время перехешировать
         }
+        if (!ok) return@io null
+
+        if (needsRehash) {
+            runCatching {
+                conn.prepareStatement("UPDATE users SET password=? WHERE id=?").use { st ->
+                    st.setString(1, PasswordHasher.hash(password)); st.setInt(2, user.id); st.executeUpdate()
+                }
+            }
+        }
+        user
     }
 
     /** @return null если успех, иначе текст ошибки. */
+    /** Регистрация — новый пароль СРАЗУ пишется в БД хешированным (см.
+     *  PasswordHasher), как это уже делает десктоп-клиент. */
     suspend fun register(name: String, surname: String, login: String, password: String): String? =
         io { conn ->
             conn.prepareStatement("SELECT COUNT(*) FROM users WHERE login=?").use { st ->
@@ -47,24 +89,30 @@ object Repository {
             conn.prepareStatement(
                 "INSERT INTO users (login, password, Name, Surname, role) VALUES (?, ?, ?, ?, 'teacher')"
             ).use { st ->
-                st.setString(1, login); st.setString(2, password)
+                st.setString(1, login); st.setString(2, PasswordHasher.hash(password))
                 st.setString(3, name); st.setString(4, surname)
                 st.executeUpdate()
             }
             null
         }
 
-    /** Смена пароля. @return null если успех, иначе ошибка. */
+    /** Смена пароля. Старый пароль сверяется так же, как и login() (понимает
+     *  и pbkdf2-хеш, и старый текстовый формат), новый ВСЕГДА сохраняется
+     *  уже хешированным. @return null если успех, иначе ошибка. */
     suspend fun changePassword(userId: Int, oldPass: String, newPass: String): String? = io { conn ->
-        conn.prepareStatement("SELECT password FROM users WHERE id=?").use { st ->
+        val stored = conn.prepareStatement("SELECT password FROM users WHERE id=?").use { st ->
             st.setInt(1, userId)
             st.executeQuery().use { rs ->
                 if (!rs.next()) return@io "Пользователь не найден."
-                if (rs.getString("password") != oldPass) return@io "Старый пароль неверен."
+                rs.getString("password")
             }
-        }
+        } ?: return@io "Пользователь не найден."
+
+        val ok = if (PasswordHasher.isHashed(stored)) PasswordHasher.verify(oldPass, stored) else stored == oldPass
+        if (!ok) return@io "Старый пароль неверен."
+
         conn.prepareStatement("UPDATE users SET password=? WHERE id=?").use { st ->
-            st.setString(1, newPass); st.setInt(2, userId); st.executeUpdate()
+            st.setString(1, PasswordHasher.hash(newPass)); st.setInt(2, userId); st.executeUpdate()
         }
         null
     }
@@ -86,14 +134,58 @@ object Repository {
         }
     }
 
+    /**
+     * Аватарки (users.avatar_data BLOB) — РАНЬШЕ на Android аватарки вообще
+     * не читались из БД: везде рисовалась только цветная буква (Avatars.
+     * apply), хотя десктоп-клиент (AvatarStore.cs) давно хранит и показывает
+     * настоящие фото аватаров. Пользователь прямо указал "в бд есть аватарки
+     * и их можно менять в профиле, нужно сделать это [тоже на Android]".
+     * hasAvatar() — дёшево (не тянет сам BLOB) для решения, рисовать фото
+     * или дефолтную букву; getAvatar() — сам блоб (PNG/JPEG, как сохранил
+     * десктоп UploadMyAvatar); setAvatar() — сохранение своего нового фото.
+     */
+    suspend fun hasAvatar(userId: Int): Boolean = io { conn ->
+        runCatching {
+            conn.prepareStatement("SELECT (avatar_data IS NOT NULL) FROM users WHERE id=?").use { st ->
+                st.setInt(1, userId)
+                st.executeQuery().use { rs -> rs.next() && rs.getBoolean(1) }
+            }
+        }.getOrDefault(false)
+    }
+
+    suspend fun getAvatar(userId: Int): ByteArray? = io { conn ->
+        runCatching {
+            conn.prepareStatement("SELECT avatar_data FROM users WHERE id=?").use { st ->
+                st.setInt(1, userId)
+                st.executeQuery().use { rs -> if (rs.next()) rs.getBytes(1) else null }
+            }
+        }.getOrNull()
+    }
+
+    suspend fun setAvatar(userId: Int, png: ByteArray): Boolean = io { conn ->
+        runCatching {
+            conn.prepareStatement("UPDATE users SET avatar_data=? WHERE id=?").use { st ->
+                st.setBytes(1, png); st.setInt(2, userId); st.executeUpdate() > 0
+            }
+        }.getOrDefault(false)
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Список диалогов и групп
     // ════════════════════════════════════════════════════════════
     suspend fun loadConversations(myId: Int, isAdmin: Boolean): List<Conversation> = io { conn ->
         val result = ArrayList<Conversation>()
         result += loadGroups(conn, myId)
-        // Показываем ВСЕХ пользователей БД (а не только тех, с кем была переписка).
-        result += loadDialogUsers(conn, myId)
+        // РАНЬШЕ здесь показывались ВСЕ пользователи БД сразу, без какой-либо
+        // системы "добавления в друзья" — по просьбе пользователя добавлена
+        // заявка/принятие (таблица friends, уже существует на реальном
+        // сервере вместе с колонкой status: 0=заявка, 1=принято, десктоп её
+        // тоже использует). Теперь в личных чатах показываются ТОЛЬКО
+        // подтверждённые друзья (status=1) — новых людей нужно найти через
+        // "Найти друзей" (см. MainActivity.searchPeople) и дождаться, пока
+        // заявка будет принята. Админы по-прежнему видят весь список через
+        // impersonation-сайдбар (loadAllUsers), это не менялось.
+        result += loadFriendDialogs(conn, myId)
         result
     }
 
@@ -109,7 +201,10 @@ object Repository {
         list
     }
 
-    private fun loadDialogUsers(conn: Connection, myId: Int): List<Conversation> {
+    /** Личные чаты — ТОЛЬКО с подтверждёнными друзьями (friends.status=1),
+     *  в обе стороны (я добавил его ИЛИ он добавил меня — не важно, кто
+     *  первый отправил заявку, после принятия дружба взаимна). */
+    private fun loadFriendDialogs(conn: Connection, myId: Int): List<Conversation> {
         val list = ArrayList<Conversation>()
         val sql = """
             SELECT u.id, u.Name, u.Surname, u.login,
@@ -123,22 +218,209 @@ object Repository {
             LEFT JOIN messages m
                    ON (m.sender_id=? AND m.receiver_id=u.id)
                    OR (m.sender_id=u.id AND m.receiver_id=?)
-            WHERE u.id<>?
+            WHERE u.id<>? AND EXISTS (
+                SELECT 1 FROM friends f
+                WHERE f.status=1 AND (
+                    (f.user_id=? AND f.friend_id=u.id) OR (f.user_id=u.id AND f.friend_id=?)
+                )
+            )
             GROUP BY u.id, u.Name, u.Surname, u.login
             ORDER BY last_time DESC, u.Name ASC
         """.trimIndent()
-        conn.prepareStatement(sql).use { st ->
-            for (i in 1..6) st.setInt(i, myId)
-            st.executeQuery().use { rs ->
-                while (rs.next()) list += Conversation(
-                    id = rs.getInt("id"),
-                    title = buildName(rs.getString("Name"), rs.getString("Surname"), rs.getString("login")),
-                    lastMessage = Crypto.decrypt(rs.getString("last_msg") ?: ""),
-                    unread = rs.getInt("unread"), isGroup = false
-                )
+        try {
+            conn.prepareStatement(sql).use { st ->
+                for (i in 1..8) st.setInt(i, myId)
+                st.executeQuery().use { rs ->
+                    while (rs.next()) list += Conversation(
+                        id = rs.getInt("id"),
+                        title = buildName(rs.getString("Name"), rs.getString("Surname"), rs.getString("login")),
+                        lastMessage = Crypto.decrypt(rs.getString("last_msg") ?: ""),
+                        unread = rs.getInt("unread"), isGroup = false
+                    )
+                }
             }
+        } catch (e: Exception) {
+            // Таблица friends почему-то недоступна — не роняем весь список
+            // диалогов, просто личных чатов не будет (только группы).
         }
         return list
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Друзья / заявки в друзья (таблица friends: user_id, friend_id,
+    //  status 0=заявка/1=принято). Уже существует и используется десктопом
+    //  (FriendsRepository.cs) — здесь та же схема, доп. состояние "заявка"
+    //  (status=0) добавлено по просьбе пользователя ("нужно найти и кинуть
+    //  заявку, а не сразу видеть все чаты").
+    // ════════════════════════════════════════════════════════════
+
+    /** Статус дружбы между myId и otherId — см. FriendStatus. */
+    suspend fun friendStatus(myId: Int, otherId: Int): FriendStatus = io { conn ->
+        conn.prepareStatement(
+            "SELECT user_id, status FROM friends WHERE (user_id=? AND friend_id=?) OR (user_id=? AND friend_id=?)"
+        ).use { st ->
+            st.setInt(1, myId); st.setInt(2, otherId)
+            st.setInt(3, otherId); st.setInt(4, myId)
+            st.executeQuery().use { rs ->
+                if (!rs.next()) return@io FriendStatus.NONE
+                val senderId = rs.getInt("user_id")
+                val status = rs.getInt("status")
+                return@io when {
+                    status == 1 -> FriendStatus.FRIENDS
+                    senderId == myId -> FriendStatus.OUTGOING
+                    else -> FriendStatus.INCOMING
+                }
+            }
+        }
+    }
+
+    /** Список кандидатов для "Найти друзей" — все пользователи БД, кроме
+     *  меня, с их текущим статусом дружбы (для правильной кнопки в UI:
+     *  "Добавить"/"Заявка отправлена"/"Принять"/"Уже друзья"). */
+    suspend fun searchPeople(myId: Int, query: String): List<FriendCandidate> = io { conn ->
+        val list = ArrayList<FriendCandidate>()
+        val sql = if (query.isBlank())
+            "SELECT id, Name, Surname, login, role FROM users WHERE id<>? ORDER BY Name"
+        else
+            "SELECT id, Name, Surname, login, role FROM users WHERE id<>? AND " +
+                    "(Name LIKE ? OR Surname LIKE ? OR login LIKE ?) ORDER BY Name"
+        val users = ArrayList<User>()
+        conn.prepareStatement(sql).use { st ->
+            st.setInt(1, myId)
+            if (query.isNotBlank()) {
+                val like = "%$query%"
+                st.setString(2, like); st.setString(3, like); st.setString(4, like)
+            }
+            st.executeQuery().use { rs -> while (rs.next()) users += rs.toUser() }
+        }
+        // Статусы дружбы для всех найденных разом — один запрос вместо N.
+        val statusMap = HashMap<Int, Pair<Int, Int>>() // otherId -> (senderId, status)
+        if (users.isNotEmpty()) {
+            runCatching {
+                conn.prepareStatement("SELECT user_id, friend_id, status FROM friends WHERE user_id=? OR friend_id=?").use { st ->
+                    st.setInt(1, myId); st.setInt(2, myId)
+                    st.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            val uId = rs.getInt("user_id"); val fId = rs.getInt("friend_id")
+                            val other = if (uId == myId) fId else uId
+                            statusMap[other] = uId to rs.getInt("status")
+                        }
+                    }
+                }
+            }
+        }
+        for (u in users) {
+            val pair = statusMap[u.id]
+            val status = when {
+                pair == null -> FriendStatus.NONE
+                pair.second == 1 -> FriendStatus.FRIENDS
+                pair.first == myId -> FriendStatus.OUTGOING
+                else -> FriendStatus.INCOMING
+            }
+            list += FriendCandidate(u, status)
+        }
+        list
+    }
+
+    /** Список входящих заявок (кто-то отправил мне, status=0, я — friend_id). */
+    suspend fun incomingFriendRequests(myId: Int): List<User> = io { conn ->
+        val list = ArrayList<User>()
+        runCatching {
+            conn.prepareStatement(
+                "SELECT u.id, u.Name, u.Surname, u.login, u.role FROM friends f " +
+                        "JOIN users u ON u.id=f.user_id WHERE f.friend_id=? AND f.status=0"
+            ).use { st ->
+                st.setInt(1, myId)
+                st.executeQuery().use { rs -> while (rs.next()) list += rs.toUser() }
+            }
+        }
+        list
+    }
+
+    /** Отправить заявку в друзья (INSERT status=0; если уже есть входящая
+     *  заявка ОТ этого человека — сразу принимаем её, чтобы не плодить две
+     *  встречные заявки). */
+    suspend fun sendFriendRequest(myId: Int, otherId: Int) = io { conn ->
+        if (myId == otherId) return@io
+        val existingIncoming = conn.prepareStatement(
+            "SELECT 1 FROM friends WHERE user_id=? AND friend_id=? AND status=0"
+        ).use { st ->
+            st.setInt(1, otherId); st.setInt(2, myId)
+            st.executeQuery().use { it.next() }
+        }
+        if (existingIncoming) {
+            acceptFriendRequestInternal(conn, otherId, myId)
+        } else {
+            conn.prepareStatement(
+                "INSERT IGNORE INTO friends (user_id, friend_id, status) VALUES (?, ?, 0)"
+            ).use { st -> st.setInt(1, myId); st.setInt(2, otherId); st.executeUpdate() }
+        }
+    }
+
+    /** Принять входящую заявку (fromId → myId), помечаем status=1. */
+    suspend fun acceptFriendRequest(myId: Int, fromId: Int) = io { conn ->
+        acceptFriendRequestInternal(conn, fromId, myId)
+    }
+
+    private fun acceptFriendRequestInternal(conn: Connection, fromId: Int, toId: Int) {
+        conn.prepareStatement(
+            "UPDATE friends SET status=1 WHERE user_id=? AND friend_id=?"
+        ).use { st -> st.setInt(1, fromId); st.setInt(2, toId); st.executeUpdate() }
+    }
+
+    /** Отклонить входящую заявку или удалить из друзей / отменить исходящую
+     *  заявку — просто удаляем запись целиком, в любом направлении. */
+    suspend fun removeFriendship(myId: Int, otherId: Int) = io { conn ->
+        conn.prepareStatement(
+            "DELETE FROM friends WHERE (user_id=? AND friend_id=?) OR (user_id=? AND friend_id=?)"
+        ).use { st ->
+            st.setInt(1, myId); st.setInt(2, otherId)
+            st.setInt(3, otherId); st.setInt(4, myId)
+            st.executeUpdate()
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Приватность личных сообщений (user_prefs.dm_privacy) —
+    //  ПЕРЕНЕСЕНО из testapk. Раньше на Android нельзя было ограничить
+    //  входящие ЛС только от друзей — писать мог кто угодно, кто знал ID/логин.
+    // ════════════════════════════════════════════════════════════
+
+    suspend fun dmPrivacy(userId: Int): DmPrivacy = io { conn ->
+        runCatching {
+            conn.prepareStatement("SELECT dm_privacy FROM user_prefs WHERE user_id=?").use { st ->
+                st.setInt(1, userId)
+                st.executeQuery().use { rs -> if (rs.next()) return@io DmPrivacy.of(rs.getInt(1)) }
+            }
+        }
+        runCatching {
+            conn.prepareStatement("SELECT dm_privacy FROM users WHERE id=?").use { st ->
+                st.setInt(1, userId)
+                st.executeQuery().use { rs -> if (rs.next()) return@io DmPrivacy.of(rs.getInt(1)) }
+            }
+        }
+        DmPrivacy.EVERYONE
+    }
+
+    suspend fun setDmPrivacy(userId: Int, mode: DmPrivacy) = io { conn ->
+        runCatching {
+            conn.prepareStatement(
+                "INSERT INTO user_prefs (user_id, dm_privacy) VALUES (?, ?) ON DUPLICATE KEY UPDATE dm_privacy=?"
+            ).use { st ->
+                st.setInt(1, userId); st.setInt(2, mode.db); st.setInt(3, mode.db); st.executeUpdate()
+            }
+        }
+        runCatching {
+            conn.prepareStatement("UPDATE users SET dm_privacy=? WHERE id=?").use { st ->
+                st.setInt(1, mode.db); st.setInt(2, userId); st.executeUpdate()
+            }
+        }
+    }
+
+    /** Может ли myId написать targetId личное сообщение — учитывает приватность targetId. */
+    suspend fun canWriteTo(myId: Int, targetId: Int): Boolean {
+        if (dmPrivacy(targetId) == DmPrivacy.EVERYONE) return true
+        return friendStatus(myId, targetId) == FriendStatus.FRIENDS
     }
 
     private fun loadGroups(conn: Connection, myId: Int): List<Conversation> {
@@ -192,12 +474,25 @@ object Repository {
         // group_messages не имеет колонки is_read — подставляем 0.
         val readExpr = if (table == "messages") "m.is_read" else "0"
         // Богатый запрос (v2-схема: reply_to_id/edited_at/is_deleted + вложения).
+        // has_circle — дёшево (LEFT(...,8) не тянет весь BLOB по сети) отличает
+        // видео-кружок (PSMOVID1) от обычного видео-файла в той же колонке
+        // video_data. См. комментарий у Message.isCircle — раньше это решалось
+        // по fileName, но десктоп для кружков fileName не пишет вовсе.
+        // audio_sec — длительность голосового в СЕКУНДАХ, считаем прямо на
+        // сервере MySQL по размеру WAV-блоба (без скачивания самого аудио):
+        // 16000 Гц * 1 канал * 2 байта/сэмпл = 32000 байт/сек, минус 44 байта
+        // RIFF-заголовка (см. MediaRec.kt и десктопный WaveFormat(16000,1)).
+        // РАНЬШЕ на телефоне не было видно ни длительности, ни того, играет
+        // ли голосовое прямо сейчас — пользователь явно просил текст вида
+        // "Голосовое сообщение (0:07)" и кнопку ▶/⏸.
         val rich = """
             SELECT m.id, m.sender_id, m.text, m.created_at,
                    m.reply_to_id, m.edited_at, m.is_deleted, $readExpr AS is_read,
                    (m.image_data IS NOT NULL) AS has_img,
                    (m.audio_data IS NOT NULL) AS has_aud,
+                   GREATEST(0, ROUND((LENGTH(m.audio_data) - 44) / 32000)) AS audio_sec,
                    (m.video_data IS NOT NULL) AS has_vid,
+                   (LEFT(m.video_data, 8) = 'PSMOVID1') AS has_circle,
                    (m.file_data  IS NOT NULL) AS has_file, m.file_name,
                    TRIM(CONCAT(u.Name,' ',u.Surname)) AS sender_name, u.login,
                    r.text AS reply_text,
@@ -243,6 +538,23 @@ object Repository {
         val table = if (isGroup) "group_messages" else "messages"
         conn.prepareStatement("SELECT $column FROM $table WHERE id=?").use { st ->
             st.setInt(1, msgId)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getBytes(1) else null }
+        }
+    }
+
+    /**
+     * Первые [len] байт вложения — дёшево (SUBSTRING считается на сервере
+     * MySQL, по сети идёт только этот маленький кусок, а не весь BLOB).
+     * Используется, чтобы по магическим байтам PSMOVID1 определить видео-
+     * кружок ещё до того, как решать, скачивать ли весь ролик — раньше это
+     * определялось по имени файла (fileName), но после отказа от записи
+     * fileName для голосовых/кружков (см. ChatActivity.onSend) отличить
+     * кружок от обычного видео по метаданным стало нечем.
+     */
+    suspend fun getAttachmentHeader(isGroup: Boolean, msgId: Int, column: String, len: Int): ByteArray? = io { conn ->
+        val table = if (isGroup) "group_messages" else "messages"
+        conn.prepareStatement("SELECT SUBSTRING($column, 1, ?) FROM $table WHERE id=?").use { st ->
+            st.setInt(1, len); st.setInt(2, msgId)
             st.executeQuery().use { rs -> if (rs.next()) rs.getBytes(1) else null }
         }
     }
@@ -337,6 +649,44 @@ object Repository {
             }
         }
         Unit
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Push-уведомления (FCM) — таблица user_devices (новая, миграция id=12
+    //  "user_devices: FCM push-токены Android" в schema_migrations).
+    //
+    //  РАНЬШЕ на Android не было вообще никакого способа разбудить
+    //  приложение, если процесс полностью убит системой — единственный canal
+    //  доставки был WS-релей (net/RealtimeClient.kt), а он работает ТОЛЬКО
+    //  пока приложение открыто/на переднем плане (см. ANDROID_AUDIT.md,
+    //  раздел 5 "WS + FCM для пушей в фоне"). Десктоп этой проблемы не имеет
+    //  вообще (WinForms-процесс обычно не завершается системой принудительно
+    //  на фоне, как это делает Android battery-optimization), поэтому ЭТА
+    //  таблица — Android-специфичное дополнение к схеме, у десктопа нет и не
+    //  должно быть аналога (там нечего слать через FCM).
+    //
+    //  ВАЖНО про безопасность: сама отправка push (вызов Firebase Admin SDK
+    //  с ключом сервисного аккаунта) НЕ МОЖЕТ находиться в этом файле и вообще
+    //  в APK — Admin-ключ даёт полный доступ к проекту Firebase, поэтому он
+    //  живёт ТОЛЬКО на сервере (ws-server), а не на телефоне. Android здесь
+    //  только СОХРАНЯЕТ свой токен в БД, чтобы сервер знал, куда слать —
+    //  саму отправку делает серверный код (см. ws-server/server.js).
+    // ════════════════════════════════════════════════════════════
+    suspend fun saveFcmToken(userId: Int, token: String) = io { conn ->
+        conn.prepareStatement(
+            "INSERT INTO user_devices (user_id, fcm_token, platform) VALUES (?, ?, 'android') " +
+                    "ON DUPLICATE KEY UPDATE updated_at=NOW()"
+        ).use { st -> st.setInt(1, userId); st.setString(2, token); st.executeUpdate() }
+    }
+
+    /** Удаляет ИМЕННО этот токен у ЛЮБОГО пользователя, у которого он мог
+     *  остаться от предыдущего входа на этом же устройстве (например, если
+     *  на одном телефоне сначала заходили одним аккаунтом, вышли, зашли
+     *  другим) — иначе push от чужих сообщений мог бы продолжать сыпаться
+     *  на устройство человека, который уже вышел из того аккаунта. */
+    suspend fun clearFcmTokenEverywhere(token: String) = io { conn ->
+        conn.prepareStatement("DELETE FROM user_devices WHERE fcm_token=?")
+            .use { st -> st.setString(1, token); st.executeUpdate() }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -493,15 +843,27 @@ object Repository {
         sid
     }
 
-    /** Опрос входящего звонка для пользователя (status='ringing'). */
-    suspend fun pollIncomingCall(myId: Int): CallSession? = withContext(Dispatchers.IO) {
+    /**
+     * Опрос входящего звонка для пользователя (status='ringing').
+     *
+     * Защиты от "фантомного" звонка при запуске приложения:
+     *  - myId<=0 (сессия ещё не установлена/только запустились) — не опрашиваем вовсе;
+     *  - callee_id<=0 (звонок без адресата, например старая/битая запись) — игнорируем;
+     *  - звонок старше 45 сек считается пропущенным — не показываем всплывающий экран
+     *    на давно забытую запись, которая осталась в БД (никто её не завершил).
+     */
+    suspend fun pollIncomingCall(myId: Int): CallSession? {
+        if (myId <= 0) return null
+        return withContext(Dispatchers.IO) {
         runCatching {
             useConn { conn ->
                 conn.prepareStatement(
                     """SELECT cs.id, cs.caller_id, cs.callee_id, cs.group_id, cs.status, cs.has_video,
                               TRIM(CONCAT(u.Name,' ',u.Surname)) AS caller_name, u.login
                        FROM call_sessions cs JOIN users u ON u.id=cs.caller_id
-                       WHERE cs.status='ringing' AND cs.callee_id=? ORDER BY cs.id DESC LIMIT 1"""
+                       WHERE cs.status='ringing' AND cs.callee_id=? AND cs.callee_id>0
+                             AND cs.created_at > (NOW() - INTERVAL 45 SECOND)
+                       ORDER BY cs.id DESC LIMIT 1"""
                 ).use { st ->
                     st.setInt(1, myId)
                     st.executeQuery().use { rs ->
@@ -518,6 +880,7 @@ object Repository {
                 }
             }
         }.getOrNull()
+        }
     }
 
     suspend fun callStatus(sessionId: Int): String = withContext(Dispatchers.IO) {
@@ -653,7 +1016,10 @@ object Repository {
             isRead = runCatching { getBoolean("is_read") }.getOrDefault(false),
             replyToId = runCatching { getInt("reply_to_id") }.getOrDefault(0).let { if (wasNull()) -1 else it },
             replyPreview = replyText,
-            replySender = replySender
+            replySender = replySender,
+            isCircle = runCatching { getBoolean("has_circle") }.getOrDefault(false),
+            audioDurationSec = runCatching { getInt("audio_sec") }.getOrDefault(-1)
+                .let { if (wasNull()) -1 else it }
         )
     }
 }

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Редизайн: скругления уменьшены с 16dp/4dp до 12dp/3dp — пользователь
+     попросил "сглаженные края не сильно", раньше пузыри были заметно более
+     "капсульными" (Discord-style), теперь ближе к аккуратному прямоугольнику. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/blurple" />
-    <corners android:topLeftRadius="16dp" android:topRightRadius="16dp"
-        android:bottomLeftRadius="16dp" android:bottomRightRadius="4dp" />
+    <corners android:topLeftRadius="12dp" android:topRightRadius="12dp"
+        android:bottomLeftRadius="12dp" android:bottomRightRadius="3dp" />
 </shape>

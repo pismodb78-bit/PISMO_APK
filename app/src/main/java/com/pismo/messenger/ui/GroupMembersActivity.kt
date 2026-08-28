@@ -15,7 +15,7 @@ import com.pismo.messenger.data.Session
 import com.pismo.messenger.data.User
 import com.pismo.messenger.databinding.ActivityGroupMembersBinding
 import com.pismo.messenger.databinding.ItemMemberBinding
-import com.pismo.messenger.util.Avatars
+import com.pismo.messenger.util.AvatarLoader
 import kotlinx.coroutines.launch
 
 class GroupMembersActivity : AppCompatActivity() {
@@ -72,38 +72,33 @@ class GroupMembersActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val candidates = runCatching { Repository.usersNotInGroup(groupId) }.getOrDefault(emptyList())
             if (candidates.isEmpty()) { toast("Все пользователи уже в группе"); return@launch }
-            val names = candidates.map { it.displayName }.toTypedArray()
-            AlertDialog.Builder(this@GroupMembersActivity)
-                .setTitle("Добавить участника")
-                .setItems(names) { _, i ->
-                    lifecycleScope.launch {
-                        runCatching { Repository.addGroupMember(groupId, candidates[i].id) }
-                            .onSuccess { toast("Добавлен"); load() }
-                            .onFailure { toast("Ошибка: ${it.message}") }
-                    }
+            val names = candidates.map { it.displayName }
+            com.pismo.messenger.util.ContextMenu.show(b.btnAdd, names, title = "Добавить участника") { i ->
+                lifecycleScope.launch {
+                    runCatching { Repository.addGroupMember(groupId, candidates[i].id) }
+                        .onSuccess { toast("Добавлен"); load() }
+                        .onFailure { toast("Ошибка: ${it.message}") }
                 }
-                .show()
+            }
         }
     }
 
-    private fun memberActions(u: User) {
+    private fun memberActions(u: User, anchor: View) {
         if (!iAmAdmin || u.id == Session.effectiveId) return
         val actions = mutableListOf<String>()
         actions += if (u.isGroupAdmin) "Снять администратора" else "Назначить администратором"
         actions += "Удалить из группы"
-        AlertDialog.Builder(this)
-            .setTitle(u.displayName)
-            .setItems(actions.toTypedArray()) { _, i ->
-                lifecycleScope.launch {
-                    runCatching {
-                        when (i) {
-                            0 -> Repository.setGroupAdmin(groupId, u.id, !u.isGroupAdmin)
-                            1 -> Repository.removeGroupMember(groupId, u.id)
-                        }
-                    }.onSuccess { load() }.onFailure { toast("Ошибка: ${it.message}") }
-                }
+        com.pismo.messenger.util.ContextMenu.show(anchor, actions, title = u.displayName) { i ->
+            lifecycleScope.launch {
+                runCatching {
+                    when (i) {
+                        0 -> Repository.setGroupAdmin(groupId, u.id, !u.isGroupAdmin)
+                        1 -> Repository.removeGroupMember(groupId, u.id)
+                        else -> Unit
+                    }
+                }.onSuccess { load() }.onFailure { toast("Ошибка: ${it.message}") }
             }
-            .show()
+        }
     }
 
     private fun leave() {
@@ -139,8 +134,11 @@ class GroupMembersActivity : AppCompatActivity() {
     private inner class MemberAdapter : RecyclerView.Adapter<MemberAdapter.VH>() {
         inner class VH(val mb: ItemMemberBinding) : RecyclerView.ViewHolder(mb.root)
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-            VH(ItemMemberBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val mb = ItemMemberBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            com.pismo.messenger.util.ContextMenu.attachTouchTracking(mb.root)
+            return VH(mb)
+        }
 
         override fun getItemCount() = members.size
 
@@ -148,8 +146,8 @@ class GroupMembersActivity : AppCompatActivity() {
             val u = members[position]
             holder.mb.tvName.text = u.displayName + if (u.id == Session.effectiveId) " (вы)" else ""
             holder.mb.tvAdmin.visibility = if (u.isGroupAdmin) View.VISIBLE else View.GONE
-            Avatars.apply(holder.mb.tvAvatar, u.displayName, u.id)
-            holder.mb.root.setOnClickListener { memberActions(u) }
+            AvatarLoader.applyWithPhoto(holder.mb.tvAvatar, u.displayName, u.id)
+            holder.mb.root.setOnClickListener { memberActions(u, it) }
         }
     }
 }

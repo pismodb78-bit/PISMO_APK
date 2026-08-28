@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    РЕДИЗАЙН: раньше здесь были ТОЛЬКО поля подключения к БД — пользователь
+    прямо пожаловался "настройки очень скучные посмотри на новый вариант
+    письма там очень подробные настройки ВСЕГО что нужно и даже порог
+    микрофона". Добавлены разделы: звонки (шумодав/порог голоса/устройство
+    звука — те же настройки, что раньше жили ТОЛЬКО внутри самого звонка,
+    см. CallActivity.showCallSettingsDialog, теперь дублируются и здесь для
+    настройки заранее, не дожидаясь звонка), уведомления, кеш медиа
+    (см. MediaDiskCache — "Очистить кеш" с реальным размером в МБ).
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -13,74 +23,201 @@
         android:orientation="horizontal"
         android:paddingHorizontal="12dp">
 
-        <TextView
+        <ImageView
             android:id="@+id/tvBack"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:padding="8dp"
-            android:text="‹"
-            android:textColor="@color/text_primary"
-            android:textSize="28sp" />
+            android:src="@drawable/ic_arrow_back"
+            android:contentDescription="@null" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="Настройки подключения"
+            android:text="Настройки"
             android:textColor="@color/text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="20dp">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <EditText android:id="@+id/etHost" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginBottom="10dp"
-            android:background="@drawable/input_bg" android:hint="Сервер (host/IP)"
-            android:inputType="text" android:paddingHorizontal="18dp"
-            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
 
-        <EditText android:id="@+id/etPort" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginBottom="10dp"
-            android:background="@drawable/input_bg" android:hint="Порт"
-            android:inputType="number" android:paddingHorizontal="18dp"
-            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+            <!-- ═══════════ Звонки ═══════════ -->
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Звонки" />
 
-        <EditText android:id="@+id/etDatabase" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginBottom="10dp"
-            android:background="@drawable/input_bg" android:hint="База данных"
-            android:inputType="text" android:paddingHorizontal="18dp"
-            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Шумоподавление (чистит фоновый шум под голосом)"
+                android:textColor="@color/text_primary" />
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/swNoiseSuppression"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:text="Включено" />
 
-        <EditText android:id="@+id/etUser" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginBottom="10dp"
-            android:background="@drawable/input_bg" android:hint="Пользователь (uid)"
-            android:inputType="text" android:paddingHorizontal="18dp"
-            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Порог голоса (не пускать тихий фон в эфир)"
+                android:textColor="@color/text_primary" />
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/swVoiceGate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="Включён" />
 
-        <EditText android:id="@+id/etPassword" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginBottom="16dp"
-            android:background="@drawable/input_bg" android:hint="Пароль"
-            android:inputType="textPassword" android:paddingHorizontal="18dp"
-            android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+            <TextView
+                android:id="@+id/tvVoiceGateValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Порог: -45 дБ"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+            <SeekBar
+                android:id="@+id/seekVoiceGate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:max="60" />
 
-        <Button android:id="@+id/btnTest" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginBottom="10dp"
-            android:background="@drawable/input_bg" android:text="Проверить соединение"
-            android:textAllCaps="false" android:textColor="@color/text_primary" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Устройство звука по умолчанию"
+                android:textColor="@color/text_primary" />
+            <Spinner
+                android:id="@+id/spinnerAudioDevice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/input_bg" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:text="Применится к следующему звонку. Список устройств доступен во время самого звонка (кнопка настроек ⚙ на экране звонка)."
+                android:textColor="@color/text_muted"
+                android:textSize="12sp" />
 
-        <Button android:id="@+id/btnSave" android:layout_width="match_parent"
-            android:layout_height="50dp" android:background="@drawable/btn_blurple"
-            android:text="Сохранить" android:textAllCaps="false"
-            android:textColor="@color/white" android:textStyle="bold" />
+            <!-- ═══════════ Уведомления ═══════════ -->
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Уведомления" />
 
-        <TextView android:id="@+id/tvStatus" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="12dp"
-            android:gravity="center" android:textColor="@color/text_secondary"
-            android:visibility="gone" />
-    </LinearLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Показывать уведомления о новых сообщениях"
+                android:textColor="@color/text_primary" />
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/swNotifications"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:text="Включены" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Звук уведомлений"
+                android:textColor="@color/text_primary" />
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/swSounds"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:text="Включён" />
+
+            <!-- ═══════════ Хранилище ═══════════ -->
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Хранилище" />
+
+            <TextView
+                android:id="@+id/tvCacheSize"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="Кеш медиа (картинки, видео-кружки, голосовые): 0 МБ"
+                android:textColor="@color/text_secondary" />
+            <Button
+                android:id="@+id/btnClearCache"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginBottom="20dp"
+                android:background="@drawable/input_bg"
+                android:text="Очистить кеш"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary" />
+
+            <!-- ═══════════ Подключение к серверу ═══════════ -->
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Подключение к серверу" />
+
+            <EditText android:id="@+id/etHost" android:layout_width="match_parent"
+                android:layout_height="50dp" android:layout_marginBottom="10dp"
+                android:background="@drawable/input_bg" android:hint="Сервер (host/IP)"
+                android:inputType="text" android:paddingHorizontal="18dp"
+                android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+            <EditText android:id="@+id/etPort" android:layout_width="match_parent"
+                android:layout_height="50dp" android:layout_marginBottom="10dp"
+                android:background="@drawable/input_bg" android:hint="Порт"
+                android:inputType="number" android:paddingHorizontal="18dp"
+                android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+            <EditText android:id="@+id/etDatabase" android:layout_width="match_parent"
+                android:layout_height="50dp" android:layout_marginBottom="10dp"
+                android:background="@drawable/input_bg" android:hint="База данных"
+                android:inputType="text" android:paddingHorizontal="18dp"
+                android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+            <EditText android:id="@+id/etUser" android:layout_width="match_parent"
+                android:layout_height="50dp" android:layout_marginBottom="10dp"
+                android:background="@drawable/input_bg" android:hint="Пользователь (uid)"
+                android:inputType="text" android:paddingHorizontal="18dp"
+                android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+            <EditText android:id="@+id/etPassword" android:layout_width="match_parent"
+                android:layout_height="50dp" android:layout_marginBottom="16dp"
+                android:background="@drawable/input_bg" android:hint="Пароль"
+                android:inputType="textPassword" android:paddingHorizontal="18dp"
+                android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" />
+
+            <Button android:id="@+id/btnTest" android:layout_width="match_parent"
+                android:layout_height="50dp" android:layout_marginBottom="10dp"
+                android:background="@drawable/input_bg" android:text="Проверить соединение"
+                android:textAllCaps="false" android:textColor="@color/text_primary" />
+
+            <Button android:id="@+id/btnSave" android:layout_width="match_parent"
+                android:layout_height="50dp" android:background="@drawable/btn_blurple"
+                android:text="Сохранить" android:textAllCaps="false"
+                android:textColor="@color/white" android:textStyle="bold" />
+
+            <TextView android:id="@+id/tvStatus" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:gravity="center" android:textColor="@color/text_secondary"
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
 </LinearLayout>

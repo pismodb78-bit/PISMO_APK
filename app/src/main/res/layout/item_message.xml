@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -47,15 +48,36 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvSender"
-            android:layout_width="wrap_content"
+        <!-- Строка "имя отправителя" + значок закрепа (📌). Раньше закреп
+             не показывался вообще — пользователь не мог понять, что именно
+             сейчас закреплено в чате без похода в отдельный список (см.
+             showPinsList в ChatActivity). Значок в углу пузыря даёт понять
+             это сразу при скролле, как в десктоп-клиенте. -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Имя"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvSender"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Имя"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvPinBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📌"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <ImageView
             android:id="@+id/ivImage"
@@ -65,7 +87,86 @@
             android:adjustViewBounds="true"
             android:visibility="gone" />
 
-        <!-- аудио / видео / файл -->
+        <!-- видео-кружочек: круглое превью + play/pause внутри пузыря, как в десктоп-клиенте.
+             Иконка play/pause теперь на МАЛЕНЬКОЙ круглой подложке по центру
+             (56dp), а не на полупрозрачной заливке во весь FrameLayout — раньше
+             это перекрывало всё превью-фото кружка, пользователь жаловался,
+             что "дизайн такой себе, перекрывает пауза (фото)". -->
+        <FrameLayout
+            android:id="@+id/circleContainer"
+            android:layout_width="180dp"
+            android:layout_height="180dp"
+            android:layout_marginTop="4dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/ivCircle"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/avatar_bg"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/tvCirclePlay"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center"
+                android:background="@drawable/circle_play_badge"
+                android:gravity="center"
+                android:text="▶"
+                android:textColor="@color/white"
+                android:textSize="24sp" />
+
+            <TextView
+                android:id="@+id/tvCircleDuration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="14dp"
+                android:background="#78000000"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:text="0:00"
+                android:textColor="@color/white"
+                android:textSize="11sp" />
+        </FrameLayout>
+
+        <!-- Голосовое сообщение — отдельный виджет (не общий tvAttach-чип):
+             круглая тёмная кнопка ▶/⏸ + подпись "Голосовое сообщение (0:07)".
+             РАНЬШЕ был просто текст "֍ Голосовое 3 сек ▶" без понятной кнопки
+             и без индикации того, что оно СЕЙЧАС играет — пользователь прямо
+             попросил текст вида "Голосовое сообщение (0:01)" и кнопку "▶/⏸"
+             на чёрном/сером фоне. См. MessageAdapter.onBindViewHolder. -->
+        <LinearLayout
+            android:id="@+id/voiceRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btnVoicePlay"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/voice_play_btn_bg"
+                android:gravity="center"
+                android:text="▶"
+                android:textColor="@color/white"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvVoiceLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="Голосовое сообщение (0:00)"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- видео / файл -->
         <TextView
             android:id="@+id/tvAttach"
             android:layout_width="wrap_content"
@@ -86,6 +187,21 @@
             android:text=""
             android:textColor="@color/text_primary"
             android:textSize="15sp" />
+
+        <!-- Полоса реакций-эмодзи — ПЕРЕНЕСЕНО из testapk (pismodb78-bit/testapk,
+             ReactionsRepository/MessageBubble.kt), раньше в Android-версии
+             реакций не было вообще, хотя таблица message_reactions уже
+             используется на сервере. FlexboxLayout не подключён в проект
+             (лишняя зависимость), поэтому используем ChipGroup — тот же
+             перенос строк "внахлёст", когда реакций много, а API проще. -->
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/reactionsGroup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            app:chipSpacingHorizontal="4dp"
+            app:chipSpacingVertical="2dp"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="wrap_content"

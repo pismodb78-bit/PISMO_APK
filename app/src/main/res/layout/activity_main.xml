@@ -1,84 +1,227 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    РЕДИЗАЙН НАВИГАЦИИ (по прямой просьбе пользователя):
+    "у нас есть сервера и лс сверху кружочки их нужно переместить на левую
+    сторону чтобы экран не менялся и можно переключать с сервера на лс" +
+    "когда я нажимаю к серверу то мне не нужно чтоб меню с выбором сервера
+    пропадала".
+
+    РАНЬШЕ рейл серверов был горизонтальной полосой ВВЕРХУ экрана, а сам
+    список каналов сервера открывался в ОТДЕЛЬНОЙ Activity (ServerActivity) —
+    из-за этого при переходе на сервер сама панель выбора (рейл серверов и
+    кнопка ЛС) ПОЛНОСТЬЮ пропадала с экрана, и чтобы вернуться к ЛС нужно
+    было явно нажимать "назад". Теперь рейл — ВЕРТИКАЛЬНАЯ колонка СЛЕВА,
+    она "вживлена" прямо в этот layout и остаётся на экране ВСЕГДА: и когда
+    выбраны "Личные сообщения" (список диалогов справа), и когда выбран
+    любой сервер (список его каналов справа) — переключение происходит
+    сменой ТОЛЬКО правой панели (RecyclerView), Activity не меняется,
+    поэтому "экран не меняется" в точности как просил пользователь.
+
+    Кнопка "ЛС" (bottom tabHome) заменена с текстовой надписи на иконку
+    конверта (ic_mail) — пользователь прямо попросил "кнопку ЛС поменяй на
+    иконку ПИСЬМА".
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/bg_dark">
+    android:orientation="horizontal"
+    android:background="@color/bg_darkest">
 
-    <!-- header -->
+    <!-- ═══════════ ЛЕВАЯ ПОСТОЯННАЯ ПАНЕЛЬ ═══════════ -->
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_width="72dp"
+        android:layout_height="match_parent"
         android:background="@color/bg_darkest"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tvTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+        <!-- "Личные сообщения" — конверт вместо текста "ЛС". -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="64dp">
+
+            <ImageView
+                android:id="@+id/tabHome"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="@drawable/avatar_bg"
+                android:backgroundTint="@color/blurple"
+                android:padding="13dp"
+                android:src="@drawable/ic_mail"
+                android:contentDescription="@null" />
+
+            <!-- Узкая белая полоска слева от активной вкладки — Discord-style
+                 индикатор "вы здесь", чтобы было видно, ЛС сейчас открыты
+                 или сервер, без необходимости смотреть на правую панель. -->
+            <View
+                android:id="@+id/homeIndicator"
+                android:layout_width="4dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center_vertical|start"
+                android:background="@color/text_primary"
+                android:visibility="invisible" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="32dp"
+            android:layout_height="1dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginVertical="4dp"
+            android:background="@color/bg_input" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvServers"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:text="@string/conversations"
-            android:textColor="@color/text_primary"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:clipToPadding="false"
+            android:paddingVertical="4dp" />
 
-        <TextView
-            android:id="@+id/btnNewGroup"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="＋"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
-        <TextView
-            android:id="@+id/btnMenu"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="⋮"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp" />
+        <ImageView
+            android:id="@+id/tabAddServer"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginVertical="10dp"
+            android:background="@drawable/avatar_bg"
+            android:backgroundTint="@color/bg_input"
+            android:padding="13dp"
+            android:src="@drawable/ic_add"
+            android:contentDescription="@null" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvImpersonate"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/blurple_dark"
-        android:gravity="center"
-        android:paddingVertical="6dp"
-        android:text=""
-        android:textColor="@color/white"
-        android:textSize="13sp"
-        android:visibility="gone" />
+    <View
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:background="@color/bg_chat" />
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvConversations"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
+    <!-- ═══════════ ПРАВАЯ ПАНЕЛЬ: контент (ЛС или сервер) ═══════════ -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
         android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingVertical="8dp" />
+        android:background="@color/bg_dark"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/tvEmpty"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:gravity="center"
-        android:padding="24dp"
-        android:text="Нет диалогов"
-        android:textColor="@color/text_muted"
-        android:visibility="gone" />
+        <!-- header — содержимое (заголовок/кнопки) переключается в коде
+             между режимом "ЛС" и режимом "сервер выбран". -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@color/bg_darkest"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp">
 
-    <ProgressBar
-        android:id="@+id/progress"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginBottom="24dp"
-        android:visibility="gone" />
+            <TextView
+                android:id="@+id/tvTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/conversations"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <!-- Кнопки режима "ЛС" -->
+            <ImageView
+                android:id="@+id/btnFindFriends"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_person_add"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnNewGroup"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_group"
+                android:contentDescription="@null" />
+
+            <!-- Кнопки режима "сервер выбран" — скрыты по умолчанию,
+                 показываются когда пользователь нажал на иконку сервера
+                 слева (см. MainActivity.showServerHeader). -->
+            <ImageView
+                android:id="@+id/btnServerMembers"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_group"
+                android:visibility="gone"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnServerMenu"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_more_vert"
+                android:visibility="gone"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnMenu"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_settings"
+                android:contentDescription="@null" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvImpersonate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/blurple_dark"
+            android:gravity="center"
+            android:paddingVertical="6dp"
+            android:text=""
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <!-- Список диалогов (режим "ЛС"). -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvConversations"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingVertical="8dp" />
+
+        <!-- Список каналов сервера (режим "сервер выбран") — раньше это был
+             ОТДЕЛЬНЫЙ экран ServerActivity, теперь та же правая панель, что
+             и список диалогов: переключение sets visibility, Activity не
+             меняется, левая колонка остаётся на месте. -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvChannels"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingVertical="8dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:padding="24dp"
+            android:text="Нет диалогов"
+            android:textColor="@color/text_muted"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginBottom="24dp"
+            android:visibility="gone" />
+    </LinearLayout>
 </LinearLayout>

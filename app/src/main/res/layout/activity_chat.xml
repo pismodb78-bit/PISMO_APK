@@ -1,223 +1,368 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    Корень — FrameLayout (был LinearLayout), чтобы поверх обычного контента
+    чата можно было показать videoPlayerSheet — встроенный видео-плеер внизу
+    экрана (чуть выше самого низа, поверх клавиатурной панели), как прямо
+    попросил пользователь: "НУЖНО сделать плеер в самом низу экрана чуть чуть
+    выше от низа экрана... чтобы можно было останавливать прокрутить
+    продолжить". См. ChatActivity.playVideoInApp/videoPlayerSheet.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/bg_chat"
-    android:orientation="vertical">
+    android:layout_height="match_parent">
 
-    <!-- header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/bg_darkest"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp">
+        android:layout_height="match_parent"
+        android:background="@color/bg_chat"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tvBack"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="‹"
-            android:textColor="@color/text_primary"
-            android:textSize="28sp" />
-
-        <TextView
-            android:id="@+id/tvTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Чат"
-            android:textColor="@color/text_primary"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btnCall"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="📞"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/btnVideoCall"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="📹"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/btnGroupInfo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="⋮"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp" />
-    </LinearLayout>
-
-    <!-- бар ответа / редактирования -->
-    <LinearLayout
-        android:id="@+id/replyBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/bg_dark"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="6dp"
-        android:visibility="gone">
-
+        <!-- header -->
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@color/bg_darkest"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
 
-            <TextView
-                android:id="@+id/tvReplyTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text=""
-                android:textColor="@color/blurple"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+            <ImageView
+                android:id="@+id/tvBack"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="8dp"
+                android:src="@drawable/ic_arrow_back"
+                android:contentDescription="@null" />
 
-            <TextView
-                android:id="@+id/tvReplyBody"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text=""
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Чат"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <!-- Discord-style статус собеседника ("в сети"/"отошёл"/"не в сети") —
+                     только для личных чатов, см. ChatActivity.startPresenceLoop. -->
+                <TextView
+                    android:id="@+id/tvPresence"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Кнопка "Закреплённые" — ПЕРЕНЕСЕНО из testapk (PinsRepository +
+                 PinsAndHistory.kt). Раньше закреп ставился только через
+                 контекстное меню сообщения, но посмотреть список всех
+                 закреплённых сообщений чата было негде.
+                 Редизайн: эмодзи-иконки заменены монохромными векторами по
+                 просьбе пользователя "убери все эмодзи (с кнопок интерфейса)". -->
+            <ImageView
+                android:id="@+id/btnPins"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_pin"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnCall"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_call"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnGroupInfo"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_more_vert"
+                android:contentDescription="@null" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/btnCancelReply"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:gravity="center"
-            android:text="✕"
-            android:textColor="@color/text_secondary"
-            android:textSize="18sp" />
+        <!-- бар ответа / редактирования -->
+        <LinearLayout
+            android:id="@+id/replyBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/bg_dark"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvReplyTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="@color/blurple"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvReplyBody"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/btnCancelReply"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:padding="8dp"
+                android:src="@drawable/ic_close"
+                android:contentDescription="@null" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvMessages"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="8dp" />
+
+        <!-- превью прикреплённого вложения -->
+        <LinearLayout
+            android:id="@+id/attachBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/bg_dark"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/ivAttachPreview"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="10dp"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvAttachName"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="middle"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+
+            <ImageView
+                android:id="@+id/btnCancelAttach"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:padding="8dp"
+                android:src="@drawable/ic_close"
+                android:contentDescription="@null" />
+        </LinearLayout>
+
+        <!-- input bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/bg_darkest"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="8dp">
+
+            <ImageView
+                android:id="@+id/btnAttach"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_attach"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnMic"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_mic"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/btnCircle"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="11dp"
+                android:src="@drawable/ic_camera"
+                android:contentDescription="@null" />
+
+            <EditText
+                android:id="@+id/etMessage"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/input_bg"
+                android:hint="@string/message_hint"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLines="4"
+                android:minHeight="44dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_muted" />
+
+            <ImageView
+                android:id="@+id/btnSend"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/btn_blurple"
+                android:padding="12dp"
+                android:src="@drawable/ic_send"
+                android:contentDescription="@null" />
+        </LinearLayout>
     </LinearLayout>
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvMessages"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="8dp" />
+    <!--
+        Встроенный видео-плеер — ПОЛНОЭКРАННЫЙ (2-я переработка по фидбеку
+        пользователя). РАНЬШЕ видео открывалось в маленькой рамке 220dp внизу
+        экрана со штатным Media3-контроллером — пользователь прямо уточнил:
+        "имел ввиду что снизу КНОПКИ [управления], а видео должно открываться
+        в полный экран" — то есть сама картинка видео должна занимать весь
+        экран целиком, а панель управления — узкая полоса, закреплённая внизу
+        ПОВЕРХ видео (не отдельная рамка со своим видео внутри).
 
-    <!-- превью прикреплённого вложения -->
-    <LinearLayout
-        android:id="@+id/attachBar"
+        Штатный controller PlayerView (app:use_controller=false) полностью
+        отключён и заменён на СВОЙ — по эскизу, который прислал пользователь
+        текстом (play/pause, потом seek-полоса, время, бургер-меню):
+          - btnVideoPlayPause — play/пауза;
+          - videoSeekBar — перемотка перетаскиванием ползунка;
+          - tvVideoTime — текущее время;
+          - btnVideoMenu (≡) — меню: скорость воспроизведения + зациклить.
+
+        Кнопка закрытия (✕) сделана СТРОГО квадратной (40dp x 40dp) — раньше
+        у неё были android:layout_width/height="wrap_content", из-за чего при
+        разных paddings/шрифтах ширина и высота получались неравными и
+        круглый по идее drawable (badge_bg, oval) визуально растягивался в
+        вертикальный овал ("он у тебя овальный вертикальный" — жалоба
+        пользователя). Теперь ширина=высота, поэтому oval-drawable рисуется
+        как ПРАВИЛЬНЫЙ круг.
+
+        Перемотка на 5 секунд вперёд/назад — двойным тапом по левой/правой
+        половине видео (не отдельными кнопками, как просил пользователь) —
+        см. videoGestureOverlay + ChatActivity.setupVideoGestures().
+        Pinch-zoom применяется ТОЛЬКО к самому videoPlayerView (собственно
+        картинке видео), а не ко всему листу плеера — поэтому кнопки внизу и
+        крестик закрытия не двигаются/не масштабируются вместе с видео
+        ("приближение должно приближать видео, а не плеер и всё остальное").
+    -->
+    <FrameLayout
+        android:id="@+id/videoPlayerSheet"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/bg_dark"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="8dp"
-        android:visibility="gone">
+        android:layout_height="match_parent"
+        android:background="@color/bg_darkest"
+        android:visibility="gone"
+        android:elevation="12dp">
+
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/videoPlayerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:resize_mode="fit"
+            app:use_controller="false" />
+
+        <!-- Прозрачный слой поверх видео: ловит двойной тап (перемотка
+             ±5 сек по половине экрана) и pinch двумя пальцами (зум САМОГО
+             videoPlayerView, см. ChatActivity.setupVideoGestures). -->
+        <View
+            android:id="@+id/videoGestureOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <ImageView
-            android:id="@+id/ivAttachPreview"
+            android:id="@+id/btnCloseVideoPlayer"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:layout_marginEnd="10dp"
-            android:scaleType="centerCrop"
-            android:visibility="gone" />
+            android:layout_gravity="top|end"
+            android:layout_margin="14dp"
+            android:background="@drawable/badge_bg"
+            android:padding="10dp"
+            android:src="@drawable/ic_close"
+            android:contentDescription="@null" />
 
-        <TextView
-            android:id="@+id/tvAttachName"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="middle"
-            android:maxLines="1"
-            android:text=""
-            android:textColor="@color/text_primary"
-            android:textSize="14sp" />
+            android:layout_gravity="bottom"
+            android:background="#CC000000"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="2dp">
 
-        <TextView
-            android:id="@+id/btnCancelAttach"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:gravity="center"
-            android:text="✕"
-            android:textColor="@color/red"
-            android:textSize="18sp" />
-    </LinearLayout>
+            <ImageView
+                android:id="@+id/btnVideoPlayPause"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:padding="11dp"
+                android:src="@drawable/ic_play"
+                android:contentDescription="@null" />
 
-    <!-- input bar -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/bg_darkest"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="8dp">
+            <SeekBar
+                android:id="@+id/videoSeekBar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="1000"
+                android:paddingHorizontal="4dp" />
 
-        <TextView
-            android:id="@+id/btnAttach"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="📎"
-            android:textSize="20sp" />
+            <TextView
+                android:id="@+id/tvVideoTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="2dp"
+                android:text="0:00"
+                android:textColor="@color/white"
+                android:textSize="12sp" />
 
-        <TextView
-            android:id="@+id/btnMic"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="🎙"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/btnCircle"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="⭕"
-            android:textSize="18sp" />
-
-        <EditText
-            android:id="@+id/etMessage"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/input_bg"
-            android:hint="@string/message_hint"
-            android:inputType="textMultiLine|textCapSentences"
-            android:maxLines="4"
-            android:minHeight="44dp"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="10dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_muted" />
-
-        <Button
-            android:id="@+id/btnSend"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/btn_blurple"
-            android:minWidth="64dp"
-            android:paddingHorizontal="16dp"
-            android:text="➤"
-            android:textColor="@color/white"
-            android:textSize="16sp" />
-    </LinearLayout>
-</LinearLayout>
+            <ImageView
+                android:id="@+id/btnVideoMenu"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:padding="11dp"
+                android:src="@drawable/ic_menu_dots"
+                android:contentDescription="@null" />
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

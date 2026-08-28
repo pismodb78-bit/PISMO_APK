@@ -45,7 +45,7 @@ Android-версия мессенджера **PISMO** на **Kotlin** для And
 ## Архитектура
 
 Десктоп-клиент подключается к MySQL **напрямую** (см. `ip.txt`:
-`server=85.174.248.59;port=3307;uid=user1;password=scent01;database=bdauth`).
+`server=5.181.23.167;port=3307;uid=user1;password=scent01;database=bdauth`).
 Android-приложение делает то же самое через **JDBC**
 (`mysql-connector-java`), чтобы остаться полностью совместимым с
 существующим бэкендом без переписывания серверной части.
